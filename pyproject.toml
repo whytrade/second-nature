@@ -1,0 +1,53 @@
+[project]
+name = "second-nature"
+version = "0.1.0"
+description = "The harness that learns how you work: a self-hosted, vertical-agnostic agent harness."
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "psycopg[binary,pool]>=3.2",
+    "openai>=1.50",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    "python-dotenv>=1.0",
+    "alembic>=1.14",
+    "httpx>=0.27",
+    "python-multipart>=0.0.20",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "filelock>=3.16",
+    "pytest-xdist>=3.6",
+    "playwright>=1.65.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not eval and not e2e and not sim'"
+markers = [
+    "eval: priors bench (fake/recorded provider; real model only with RUN_EVALS=1)",
+    "e2e: real stack in a browser (make e2e; needs ffmpeg, web/node_modules, Chromium)",
+    "sim: learning simulation over many rounds (make sim; needs ffmpeg; fake model)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["web", ".pgdata", "data", "workspace"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+# The repo's alembic/ folder would otherwise make the package look first-party.
+known-third-party = ["alembic"]
+known-first-party = ["backend", "migration_helpers"]

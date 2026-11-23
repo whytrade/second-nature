@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="350" viewBox="0 0 1000 350" role="img" aria-label="capability packs"><style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.bg{fill:#ffffff}.card{fill:#f6f7f9;stroke:#d0d4da;stroke-width:1.5}.box{fill:#ffffff;stroke:#c3c8cf;stroke-width:1.5}
+.t{fill:#1f2328;font-size:15px;font-weight:600}.s{fill:#5f6670;font-size:12.5px}.h{fill:#1f2328;font-size:18px;font-weight:700}
+.ac{fill:#eef0fd;stroke:#5b63e6;stroke-width:1.5}.act{fill:#3f47c9;font-size:13px;font-weight:600}
+.am{fill:#fbf3e2;stroke:#d9a441;stroke-width:1.5}.amt{fill:#8a6414;font-size:13px;font-weight:600}
+.ln{stroke:#8a919b;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.la{stroke:#5b63e6;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ic{stroke:#5f6670;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ar{fill:#8a919b}.ara{fill:#5b63e6}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0f1115}.card{fill:#181b21;stroke:#343a43}.box{fill:#1f232a;stroke:#3d444e}
+.t,.h{fill:#e6e8eb}.s{fill:#9aa1ab}.ac{fill:#1e2140;stroke:#7d84f0}.act{fill:#aeb3ff}
+.am{fill:#2e2614;stroke:#d9a441}.amt{fill:#f0c46a}.ln{stroke:#6b727c}.ar{fill:#6b727c}.ic{stroke:#9aa1ab}
+.la{stroke:#7d84f0}.ara{fill:#7d84f0}}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ar"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ara"/></marker></defs><rect class="bg" width="1000" height="350" rx="6"/>
+<text class="h" x="24" y="40">Capability packs</text>
+<rect class="box" x="24" y="70" width="200" height="80" rx="6"/><text class="t" x="40" y="98">Onboarding answer</text><text class="s" x="40" y="120">“I edit videos and</text><text class="s" x="40" y="137">research suppliers”</text>
+<path class="ln" d="M226 110H254" marker-end="url(#a)"/>
+<rect class="am" x="258" y="70" width="210" height="80" rx="6"/><text class="amt" x="274" y="98">Derived capability</text><text class="s" x="274" y="120">pack.media · suggested</text><text class="s" x="274" y="137">needs: ffmpeg</text>
+<path class="la" d="M470 110H496" marker-end="url(#b)"/>
+<rect class="ac" x="500" y="95" width="96" height="30" rx="4"/><text class="act" x="548" y="115" text-anchor="middle">Confirm</text>
+<path class="la" d="M598 110H624" marker-end="url(#b)"/>
+<rect class="box" x="628" y="70" width="348" height="80" rx="6"/><text class="t" x="644" y="98">Pack installed</text><text class="s" x="644" y="120">SKILL.md · typed tools · system deps</text><text class="s" x="644" y="137">local and vetted, no remote registry</text>
+<rect class="card" x="24" y="180" width="304" height="150" rx="6"/>
+<text class="t" x="44" y="210">core</text><text class="s" x="290" y="210" text-anchor="end">always on</text>
+<text class="s" x="44" y="240">notes.create · notes.list</text><text class="s" x="44" y="262">files.save · files.list</text><text class="s" x="44" y="284">tasks.create · tasks.apply_plan</text>
+<rect class="card" x="348" y="180" width="304" height="150" rx="6"/>
+<text class="t" x="368" y="210">media</text><text class="s" x="632" y="210" text-anchor="end">needs ffmpeg</text>
+<text class="s" x="368" y="240">media.probe</text><text class="s" x="368" y="262">media.transcode</text><text class="s" x="368" y="284">media.thumbnail</text>
+<rect class="card" x="672" y="180" width="304" height="150" rx="6"/>
+<text class="t" x="692" y="210">research</text><text class="s" x="956" y="210" text-anchor="end">web fetch</text>
+<text class="s" x="692" y="240">research.fetch</text><text class="s" x="692" y="262">fetched content is untrusted</text><text class="s" x="692" y="284">summary → insight proposal</text>
+<text class="s" x="44" y="310">every tool: typed input/output, audited</text>
+<text class="s" x="368" y="310">outputs → artifacts + checkpoints</text>
+<text class="s" x="692" y="310">private IPs blocked, size/time limits</text>
+</svg>

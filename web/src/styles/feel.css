@@ -1,0 +1,74 @@
+/* The app's own context menu (components/ContextMenu.tsx), and the desktop app's feel:
+   what keeps the page from reading as a web page in a frame (lib/feel.ts sets
+   html.in-app only inside the desktop app; a browser keeps its own ways). */
+
+/* ── the context menu ─────────────────────────────────── */
+.cmenu {
+  position: fixed; z-index: 1000; min-width: 184px; max-width: min(320px, calc(100vw - 12px)); padding: 4px;
+  border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-pop);
+  font-size: 12.5px; line-height: 1; color: var(--text); cursor: default; outline: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  animation: cmenu-in 110ms var(--ease) both;
+}
+.cm-item {
+  display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 8px; border-radius: var(--r-ctl);
+  color: var(--text); white-space: nowrap; outline: none;
+}
+.cm-item.on { background: var(--hover); }
+.cm-item.danger { color: var(--red); }
+.cm-item[aria-disabled="true"] { color: var(--text-4); }
+.cm-item:focus-visible { outline: none; }
+.cm-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cm-k { margin-left: 18px; color: var(--text-4); font-size: 11.5px; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.cm-item[aria-disabled="true"] .cm-k { opacity: 0.7; }
+.cm-ck { display: inline-flex; width: 14px; flex-shrink: 0; color: var(--accent-text); }
+.cm-ck svg { width: 14px; height: 14px; }
+.cm-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+@keyframes cmenu-in { from { opacity: 0; transform: scale(0.97); } }
+@media (pointer: coarse) { .cm-item { height: 40px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .cmenu { animation: none; } }
+
+/* ── in the desktop app ───────────────────────────────── */
+/* no rubber band at the edges, no swipe to go back. (Zoom is left to the web view: the app
+   has no text size of its own yet, and some people need it.) */
+html.in-app, html.in-app body { overscroll-behavior: none; }
+html.in-app { -webkit-tap-highlight-color: transparent; }
+/* the pointer is an arrow over the interface; a text cursor only where text is typed or read */
+html.in-app body { cursor: default; }
+html.in-app :where(button:not(.gs-whotext), [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemradio"], summary, label, select, a:not([target="_blank"]), .opt, .line, .trow, .ms-bar) { cursor: default; }
+html.in-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]), textarea, [contenteditable]:not([contenteditable="false"])) { cursor: text; }
+html.in-app :is(.card-body, .work-text, .card-title, .jrow .s, .goal, blockquote, pre, code, .gs-body p, .gs-fact, .peek) { cursor: auto; }
+/* the interface itself is not text to sweep: labels, buttons, lists, headings */
+html.in-app :is(.sidebar, .topbar, .st-head, .psec > h2, .ph h1, .secnav, .nav-sec, button, [role="button"], [role="tab"], [role="radio"], [role="menu"], label, summary, select, .btn, .chip, .badge, .tag, .line, .trow, .frow, .row, .rows2, .ms-bar, .fold, .fhead, .ftree, .toast, .menu-pop, .dz) { user-select: none; -webkit-user-select: none; }
+/* ...while what is typed, and the content itself, stays selectable */
+html.in-app :is(input, textarea, [contenteditable]:not([contenteditable="false"])) { user-select: text; -webkit-user-select: text; }
+/* pictures and links are not dragged out as ghosts; a long press shows the app's menu, not the system's */
+html.in-app :is(img, a, svg, video) { -webkit-user-drag: none; }
+html.in-app [data-menu] { -webkit-touch-callout: none; }
+/* scroll bars drawn in the app's tones where the system's own are a browser's (not on a Mac, whose float) */
+html.in-app:is(.os-windows, .os-linux)::-webkit-scrollbar,
+html.in-app:is(.os-windows, .os-linux) *::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+html.in-app:is(.os-windows, .os-linux)::-webkit-scrollbar-thumb,
+html.in-app:is(.os-windows, .os-linux) *::-webkit-scrollbar-thumb {
+  min-height: 36px; border: 3px solid transparent; border-radius: 6px; background: var(--border-2); background-clip: padding-box;
+}
+html.in-app:is(.os-windows, .os-linux)::-webkit-scrollbar-thumb:hover,
+html.in-app:is(.os-windows, .os-linux) *::-webkit-scrollbar-thumb:hover { background-color: var(--text-4); }
+html.in-app:is(.os-windows, .os-linux) ::-webkit-scrollbar-corner,
+html.in-app:is(.os-windows, .os-linux)::-webkit-scrollbar-corner { background: transparent; }
+html.in-app:is(.os-windows, .os-linux) ::-webkit-scrollbar-button { display: none; }
+
+/* ── a Mac's window: its title bar lies over the page ─── */
+/* (desktop/src-tauri/src/frame.rs) The window's three buttons sit at the top left, on the
+   page's own surface; a band along the top moves the window. Nothing of the page's own
+   sits under the buttons: the sidebar starts below them, and the narrow top bar to their right. */
+html.frame-overlay { --frame-top: 28px; }
+html.frame-overlay .sidebar { border-top: var(--frame-top) solid transparent; padding-top: 6px; }
+html.frame-overlay .ob-mark { top: calc(var(--frame-top) + 16px); }
+@media (max-width: 760px) {
+  /* one compact row level with the buttons (their centre is 16px down) */
+  html.frame-overlay .topbar { height: 32px; padding-left: 76px; }
+  html.frame-overlay .topbar .icon-btn { width: 28px; height: 28px; }
+  html.frame-overlay .topbar-needs { height: 32px; }
+  html.frame-overlay .secnav { top: 32px; }
+}

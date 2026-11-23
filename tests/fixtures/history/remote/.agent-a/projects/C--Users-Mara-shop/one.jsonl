@@ -1,0 +1,4 @@
+{"type": "custom-title", "customTitle": "Stock count export", "sessionId": "w1"}
+{"type": "user", "sessionId": "w1", "timestamp": "2026-11-02T08:00:00Z", "cwd": "C:\\Users\\Mara\\shop", "message": {"role": "user", "content": "Export the stock count to a spreadsheet"}}
+{"type": "assistant", "timestamp": "2026-11-02T08:00:04Z", "cwd": "C:\\Users\\Mara\\shop", "message": {"role": "assistant", "content": [{"type": "text", "text": "ASSISTANT-REPLY-MARKER on it"}, {"type": "tool_use", "name": "Read", "input": {"file_path": "C:\\Users\\Mara\\shop\\stock.csv"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "secret=swordfish-not-real"}]}}

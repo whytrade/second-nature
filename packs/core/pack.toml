@@ -1,0 +1,8 @@
+key = "core"
+name = "Core"
+version = "0.1.0"
+description = "Always on: notes, files, and the task/plan tools the engine uses."
+capabilities = []
+needs = ["notes", "files", "tasks"]
+system_deps = []
+tools = ["notes.create", "notes.list", "files.save", "files.list"]

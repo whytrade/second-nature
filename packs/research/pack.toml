@@ -1,0 +1,15 @@
+key = "research"
+name = "Research"
+version = "0.1.0"
+description = "Fetch web pages safely and summarise them into insight proposals with sources."
+capabilities = [
+  "research", "researching", "analysis", "analyst", "market research", "competitors",
+  "competitor", "consulting", "consultant", "reports", "report", "articles", "writing",
+  "writer", "journalism", "journalist", "newsletter", "blog", "blogging", "content",
+  "investigate", "due diligence", "academic", "papers", "sources", "fact checking", "seo",
+]
+# What the tools take: the only file evidence a suggestion may cite.
+works_on = ["links"]
+needs = ["web research", "source summaries", "insights"]
+system_deps = []
+tools = ["research.fetch"]

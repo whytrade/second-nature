@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "2026-10-08T12:00:00Z", "message": {"role": "user", "content": "Write tests for the booking flow emails"}, "cwd": "/work/harbor-app"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ASSISTANT-REPLY-MARKER done"}]}}

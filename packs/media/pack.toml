@@ -1,0 +1,16 @@
+key = "media"
+name = "Media"
+version = "0.1.0"
+description = "Probe, transcode and thumbnail video with the local ffmpeg."
+# Phrases the onboarding suggestion heuristic matches against "what do you do".
+capabilities = [
+  "video", "videos", "film", "films", "filming", "footage", "vlog", "vlogs",
+  "podcast", "podcasts", "editing", "editor", "video editing", "transcode", "transcoding",
+  "clips", "reels", "shorts", "animation", "motion graphics", "streaming", "livestream",
+  "wedding videos", "documentary", "documentaries", "media", "audio", "music video",
+]
+# What the tools take: the only file evidence a suggestion may cite.
+works_on = ["video", "audio", "edit"]
+needs = ["video transcode", "thumbnails", "media probe"]
+system_deps = ["ffmpeg", "ffprobe"]
+tools = ["media.videos", "media.pictures", "media.probe", "media.transcode", "media.thumbnail"]

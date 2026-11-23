@@ -1,0 +1,4 @@
+{"type": "custom-title", "customTitle": "Fix the booking form", "sessionId": "s1"}
+{"type": "user", "sessionId": "s1", "timestamp": "2026-10-02T09:00:00Z", "cwd": "/work/site", "message": {"role": "user", "content": "<system-note>wrapper</system-note>\nFix the booking form validation on the site"}}
+{"type": "assistant", "timestamp": "2026-10-02T09:00:05Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "ASSISTANT-REPLY-MARKER I will look."}, {"type": "tool_use", "name": "Bash", "input": {"command": "npm test"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "password=hunter2-not-real"}]}}

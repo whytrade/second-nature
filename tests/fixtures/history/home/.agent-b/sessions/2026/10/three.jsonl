@@ -1,0 +1,3 @@
+{"type": "response_item", "ordinal": 1, "timestamp": "2026-10-05T12:00:00Z", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Fix the booking form error message wording"}]}}
+{"type": "response_item", "ordinal": 2, "timestamp": "2026-10-05T12:00:03Z", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "ASSISTANT-REPLY-MARKER ok"}]}}
+{"type": "response_item", "ordinal": 3, "payload": {"type": "function_call", "call_id": "c1", "name": "shell", "input": "{}"}}

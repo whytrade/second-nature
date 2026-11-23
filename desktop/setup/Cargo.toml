@@ -1,0 +1,36 @@
+[package]
+name = "second-self-setup"
+version = "0.1.0"
+description = "second-self setup"
+edition = "2021"
+publish = false
+
+# The Windows installer: one self-contained program that carries the app (and the one
+# library it loads), puts them in the person's own programs folder (no administrator,
+# no prompt), adds a Start menu entry and an entry to remove it, leaves its own file name
+# for the app (the workspace's tie rides in it), and opens the app.
+
+[[bin]]
+name = "second-self-setup"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_Com",
+  "Win32_System_Registry",
+  "Win32_Storage_FileSystem",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+tauri-winres = "0.3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

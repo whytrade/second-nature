@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "2026-10-06T11:00:00Z", "message": {"role": "user", "content": "Tidy the booking flow button styles"}, "cwd": "/work/harbor-app/web"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ASSISTANT-REPLY-MARKER done"}]}}

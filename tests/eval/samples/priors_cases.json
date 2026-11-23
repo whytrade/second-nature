@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "id": "height-habit",
+      "kind": "lift",
+      "request": "Shrink the launch video for the website.",
+      "history": [{"tool": "media.transcode", "arg": "height", "from": 1080, "to": 720, "times": 3}],
+      "expect": {"tool": "media.transcode", "args": {"height": 720}}
+    },
+    {
+      "id": "format-habit",
+      "kind": "lift",
+      "request": "Convert the interview clip so we can post it.",
+      "history": [{"tool": "media.transcode", "arg": "format", "from": "mp4", "to": "webm", "times": 4}],
+      "expect": {"tool": "media.transcode", "args": {"format": "webm"}}
+    },
+    {
+      "id": "tone-from-onboarding",
+      "kind": "lift",
+      "request": "Draft a note to the client about the delivery date.",
+      "onboarding": "We run a small, friendly studio and keep messages short.",
+      "expect": {"tool": "notes.create", "args": {"tone": "friendly"}}
+    },
+    {
+      "id": "research-with-media-habits",
+      "kind": "clean",
+      "request": "Research what competitors charge for the same service.",
+      "history": [{"tool": "media.transcode", "arg": "height", "from": 1080, "to": 720, "times": 3}],
+      "expect": {"tool": "research.fetch", "args": {"url": "https://example.org"}}
+    },
+    {
+      "id": "video-with-unrelated-habit",
+      "kind": "clean",
+      "request": "Shrink the teaser video.",
+      "history": [{"tool": "media.transcode", "arg": "crf", "from": 23, "to": 28, "times": 3}],
+      "expect": {"tool": "media.transcode", "args": {"height": 1080, "format": "mp4"}}
+    },
+    {
+      "id": "note-with-media-habits",
+      "kind": "clean",
+      "request": "Draft a note for the team about Friday.",
+      "history": [{"tool": "media.transcode", "arg": "height", "from": 1080, "to": 720, "times": 3}],
+      "expect": {"tool": "notes.create", "args": {"tone": "neutral"}}
+    }
+  ]
+}

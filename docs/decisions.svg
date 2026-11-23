@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="440" viewBox="0 0 1000 440" role="img" aria-label="decision-first tracking"><style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.bg{fill:#ffffff}.card{fill:#f6f7f9;stroke:#d0d4da;stroke-width:1.5}.box{fill:#ffffff;stroke:#c3c8cf;stroke-width:1.5}
+.t{fill:#1f2328;font-size:15px;font-weight:600}.s{fill:#5f6670;font-size:12.5px}.h{fill:#1f2328;font-size:18px;font-weight:700}
+.ac{fill:#eef0fd;stroke:#5b63e6;stroke-width:1.5}.act{fill:#3f47c9;font-size:13px;font-weight:600}
+.am{fill:#fbf3e2;stroke:#d9a441;stroke-width:1.5}.amt{fill:#8a6414;font-size:13px;font-weight:600}
+.ln{stroke:#8a919b;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.la{stroke:#5b63e6;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ic{stroke:#5f6670;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ar{fill:#8a919b}.ara{fill:#5b63e6}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0f1115}.card{fill:#181b21;stroke:#343a43}.box{fill:#1f232a;stroke:#3d444e}
+.t,.h{fill:#e6e8eb}.s{fill:#9aa1ab}.ac{fill:#1e2140;stroke:#7d84f0}.act{fill:#aeb3ff}
+.am{fill:#2e2614;stroke:#d9a441}.amt{fill:#f0c46a}.ln{stroke:#6b727c}.ar{fill:#6b727c}.ic{stroke:#9aa1ab}
+.la{stroke:#7d84f0}.ara{fill:#7d84f0}}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ar"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ara"/></marker></defs><rect class="bg" width="1000" height="440" rx="6"/>
+<text class="h" x="24" y="40">Decision-first tracking</text>
+<text class="s" x="24" y="64">one tree</text>
+<rect class="box" x="24" y="78" width="200" height="34" rx="6"/><text class="t" x="40" y="100">Project</text>
+<path class="ln" d="M44 114V140H60"/><rect class="box" x="62" y="124" width="162" height="34" rx="6"/><text class="t" x="78" y="146">Milestone</text>
+<path class="ln" d="M82 160V186H98"/><rect class="box" x="100" y="170" width="124" height="34" rx="6"/><text class="t" x="116" y="192">Task</text>
+<path class="ln" d="M120 206V232H136"/><rect class="box" x="138" y="216" width="86" height="34" rx="6"/><text class="t" x="154" y="238">Run</text>
+<text class="s" x="24" y="290">stages are gates</text>
+<g font-size="13">
+<rect class="ac" x="24" y="302" width="56" height="28" rx="4"/><text class="act" x="52" y="321" text-anchor="middle">plan</text>
+<path class="ln" d="M82 316H94" marker-end="url(#a)"/>
+<rect class="box" x="98" y="302" width="48" height="28" rx="4"/><text class="s" x="122" y="321" text-anchor="middle">run</text>
+<path class="ln" d="M148 316H160" marker-end="url(#a)"/>
+<rect class="ac" x="164" y="302" width="64" height="28" rx="4"/><text class="act" x="196" y="321" text-anchor="middle">review</text>
+<path class="ln" d="M230 316H242" marker-end="url(#a)"/>
+<rect class="box" x="246" y="302" width="72" height="28" rx="4"/><text class="s" x="282" y="321" text-anchor="middle">approve</text></g>
+<text class="s" x="24" y="356">indigo = needs a human by default</text>
+<path class="la" d="M332 200H372" marker-end="url(#b)"/>
+<rect class="card" x="376" y="56" width="600" height="320" rx="6"/>
+<text class="t" x="396" y="84">Home</text>
+<rect class="ac" x="396" y="100" width="560" height="104" rx="6"/>
+<text class="act" x="412" y="124">NEEDS YOU · 2</text>
+<rect class="box" x="412" y="136" width="528" height="28" rx="4"/><text class="s" x="424" y="155">DEMO-4 · Review transcode output</text><text class="act" x="924" y="155" text-anchor="end">Review</text>
+<rect class="box" x="412" y="168" width="528" height="28" rx="4"/><text class="s" x="424" y="187">Plan for “Launch video” · 3 milestones</text><text class="act" x="924" y="187" text-anchor="end">Accept</text>
+<rect class="box" x="396" y="214" width="560" height="68" rx="6"/>
+<text class="t" x="412" y="238" style="font-size:13px">IN FLIGHT · 5</text>
+<text class="s" x="412" y="262">latest checkpoint per task · stale after 10 min without one</text>
+<rect class="box" x="396" y="292" width="560" height="68" rx="6"/>
+<text class="t" x="412" y="316" style="font-size:13px">DONE TODAY · 12</text>
+<text class="s" x="412" y="340">collapsed to a count · facts, not praise</text>
+<text class="t" x="676" y="410" text-anchor="middle">Attention must not scale with task count. One verb per item.</text>
+</svg>

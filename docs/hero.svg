@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="380" viewBox="0 0 1000 380" role="img" aria-label="second-nature architecture"><style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.bg{fill:#ffffff}.card{fill:#f6f7f9;stroke:#d0d4da;stroke-width:1.5}.box{fill:#ffffff;stroke:#c3c8cf;stroke-width:1.5}
+.t{fill:#1f2328;font-size:15px;font-weight:600}.s{fill:#5f6670;font-size:12.5px}.h{fill:#1f2328;font-size:18px;font-weight:700}
+.ac{fill:#eef0fd;stroke:#5b63e6;stroke-width:1.5}.act{fill:#3f47c9;font-size:13px;font-weight:600}
+.am{fill:#fbf3e2;stroke:#d9a441;stroke-width:1.5}.amt{fill:#8a6414;font-size:13px;font-weight:600}
+.ln{stroke:#8a919b;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.la{stroke:#5b63e6;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ic{stroke:#5f6670;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ar{fill:#8a919b}.ara{fill:#5b63e6}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0f1115}.card{fill:#181b21;stroke:#343a43}.box{fill:#1f232a;stroke:#3d444e}
+.t,.h{fill:#e6e8eb}.s{fill:#9aa1ab}.ac{fill:#1e2140;stroke:#7d84f0}.act{fill:#aeb3ff}
+.am{fill:#2e2614;stroke:#d9a441}.amt{fill:#f0c46a}.ln{stroke:#6b727c}.ar{fill:#6b727c}.ic{stroke:#9aa1ab}
+.la{stroke:#7d84f0}.ara{fill:#7d84f0}}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ar"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ara"/></marker></defs><rect class="bg" width="1000" height="380" rx="6"/>
+<rect class="card" x="24" y="120" width="190" height="140" rx="6"/>
+<g transform="translate(107,140)" class="ic"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></g>
+<text class="t" x="119" y="192" text-anchor="middle">Any LLM endpoint</text>
+<text class="s" x="119" y="214" text-anchor="middle">OpenAI-compatible</text>
+<text class="s" x="119" y="232" text-anchor="middle">API key or your plan</text>
+<path class="ln" d="M218 190H262" marker-start="url(#a)" marker-end="url(#a)"/>
+<rect class="card" x="266" y="24" width="468" height="332" rx="6"/>
+<text class="h" x="500" y="56" text-anchor="middle">The harness</text>
+<rect class="box" x="296" y="76" width="408" height="40" rx="6"/><text class="t" x="500" y="101" text-anchor="middle">AI apps <tspan class="s">· one folder each, shared LLM client</tspan></text>
+<path class="ln" d="M500 118V132" marker-end="url(#a)"/>
+<rect class="box" x="296" y="136" width="408" height="40" rx="6"/><text class="t" x="500" y="161" text-anchor="middle">Proposals <tspan class="s">· a model never writes</tspan></text>
+<path class="ln" d="M500 178V192" marker-end="url(#a)"/>
+<rect class="ac" x="296" y="196" width="408" height="40" rx="6"/><text class="act" x="500" y="221" text-anchor="middle">Human gate · edit, accept, reject</text>
+<path class="la" d="M500 238V252" marker-end="url(#b)"/>
+<rect class="box" x="296" y="256" width="408" height="40" rx="6"/><text class="t" x="500" y="281" text-anchor="middle">Audited typed tools <tspan class="s">· every call logged</tspan></text>
+<path class="ln" d="M500 298V312" marker-end="url(#a)"/>
+<rect class="box" x="296" y="316" width="408" height="30" rx="6"/><text class="t" x="500" y="336" text-anchor="middle" style="font-size:14px">Postgres <tspan class="s">· row-level security per tenant</tspan></text>
+<path class="ln" d="M738 140H782" marker-start="url(#a)" marker-end="url(#a)"/>
+<path class="ln" d="M738 240H782" marker-start="url(#a)" marker-end="url(#a)"/>
+<rect class="card" x="786" y="88" width="190" height="104" rx="6"/>
+<g transform="translate(869,102)" class="ic"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></g>
+<text class="t" x="881" y="150" text-anchor="middle">Web front end</text>
+<text class="s" x="881" y="171" text-anchor="middle">React · polls, no streaming</text>
+<rect class="card" x="786" y="200" width="190" height="104" rx="6"/>
+<g transform="translate(869,214)" class="ic"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></g>
+<text class="t" x="881" y="262" text-anchor="middle">Channels</text>
+<text class="s" x="881" y="283" text-anchor="middle">web · Telegram (optional)</text>
+</svg>

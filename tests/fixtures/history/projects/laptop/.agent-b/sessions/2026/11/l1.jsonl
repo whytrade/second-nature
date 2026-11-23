@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "2026-11-02T19:00:00Z", "message": {"role": "user", "content": "Add dice odds for four dice"}, "cwd": "D:\\work\\dice-sim"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ASSISTANT-REPLY-MARKER done"}]}}

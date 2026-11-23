@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" role="img" aria-label="second-nature mark: an amber bar (the first pass, derived) and an indigo bar echoing it, shifted along (the second pass, confirmed)">
+  <style>
+    .a { fill: #f5a50b } .i { fill: #5865f2 }
+    @media (prefers-color-scheme: dark) { .a { fill: #ffbe4d } .i { fill: #7581ff } }
+  </style>
+  <rect class="a" x="3" y="4.5" width="13.5" height="6" rx="3"/>
+  <rect class="i" x="7.5" y="13.5" width="13.5" height="6" rx="3"/>
+</svg>

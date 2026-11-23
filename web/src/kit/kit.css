@@ -1,0 +1,219 @@
+/* The kit (web/src/kit): the whole interface as a handful of parts.
+   Only the app's tokens (styles.css :root); every class starts with k-.
+   Surfaces separate by tone, never by boxes inside boxes. */
+
+.k-page {
+  --k-hover: color-mix(in srgb, var(--text) 4.5%, transparent);
+  --k-open: color-mix(in srgb, var(--text) 3%, transparent);
+  --k-press: color-mix(in srgb, var(--text) 9%, transparent);
+  --k-in: color-mix(in srgb, var(--text) 6.5%, transparent);
+  --k-raised: light-dark(var(--panel), color-mix(in srgb, var(--text) 15%, var(--panel)));
+  position: relative; min-height: 100vh; background: var(--panel);
+  padding: 56px max(40px, calc((100% - 860px) / 2)) 140px;
+}
+.k-page + .k-page { border-top: 1px solid var(--line); }
+.k-title {
+  margin: 0 0 28px 4px; font-size: var(--fs-title); font-weight: 650; line-height: 1.15;
+  letter-spacing: -0.025em; color: var(--text);
+}
+/* a page that is one thing: a column as wide as its content, about a third of the way down */
+.k-page[data-one] { display: flex; flex-direction: column; padding: 48px 24px 96px; }
+.k-page[data-one]::before { content: ""; flex: 1 1 0; }
+.k-page[data-one]:not([data-drop])::after { content: ""; flex: 2 1 0; }
+.k-page[data-one] > * { width: 100%; max-width: 460px; margin-left: auto; margin-right: auto; flex-shrink: 0; }
+.k-page[data-one] > .k-title { margin-bottom: 20px; padding-left: 4px; font-size: 32px; overflow-wrap: anywhere; }
+.k-page[data-one] .k-sec > .k-sheet { padding: 16px; }
+.k-page[data-one] .k-form { flex-direction: column; align-items: stretch; }
+.k-page[data-one] .k-form .k-input { height: 40px; font-size: 15px; }
+.k-page[data-one] .k-verbs > .k-btn { flex: 1 1 0; height: 40px; font-size: 14px; }
+/* a long list in it scrolls in its own section, so what follows stays in view */
+.k-page[data-one] .k-sec:has(> .k-row:nth-of-type(7)) { max-height: min(46vh, 380px); overflow-y: auto; overscroll-behavior: contain; }
+.k-page[data-one] .k-sec:has(> .k-row:nth-of-type(7)) > .k-sec-head { position: sticky; top: 0; z-index: 2; background: var(--panel); border-radius: 14px 14px 0 0; }
+.k-page[data-drop]::after {
+  content: attr(data-drop); position: fixed; inset: 12px 12px 12px calc(var(--side-w) + 12px); z-index: 40; pointer-events: none;
+  display: grid; place-items: center; border-radius: 14px; border: 1.5px dashed var(--accent);
+  background: color-mix(in srgb, var(--panel) 84%, transparent); color: var(--accent-text); font-size: 15px; font-weight: 500;
+  animation: k-in 220ms var(--ease) both;
+}
+
+/* ── section ─────────────────────────────────────────── */
+/* each section is one bordered group: a head, a line, then its rows with a hairline between them */
+.k-sec { border: 1px solid var(--border); border-radius: 14px; background: var(--panel); box-shadow: 0 1px 2px rgba(16, 18, 27, 0.04); }
+.k-sec + .k-sec { margin-top: 20px; }
+/* a page's sections arrive one after another, the first at once; rows that come later fade in */
+.k-page > .k-sec { animation: k-rise 240ms var(--ease) both; }
+.k-page > .k-sec:nth-of-type(2) { animation-delay: 40ms; } .k-page > .k-sec:nth-of-type(3) { animation-delay: 70ms; } .k-page > .k-sec:nth-of-type(n+4) { animation-delay: 90ms; }
+.k-sec > .k-row { animation: k-fade 180ms var(--ease) both; }
+/* a chooser at the head of a page (its tabs) keeps the same air as a section */
+.k-page > .k-pick { margin-bottom: 20px; }
+.k-sec-head { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); }
+.k-sec-head:last-child { border-bottom: 0; }
+.k-sec-head h2 { margin: 0; font-size: var(--fs-head); font-weight: 650; letter-spacing: -0.01em; color: var(--text); }
+.k-sec > .k-row { margin: 0 4px; }
+.k-sec > .k-row + .k-row { box-shadow: 0 -1px 0 var(--line); }
+.k-sec > .k-row:first-of-type { margin-top: 4px; } .k-sec > .k-row:last-child { margin-bottom: 4px; }
+.k-sec > .k-empty { padding: 14px 16px; }
+.k-n { color: var(--text-3); font-size: var(--fs-fact); font-variant-numeric: tabular-nums; }
+.k-sec-head > .k-btn { margin-left: auto; }
+.k-empty { margin: 0; padding: 10px 12px; color: var(--text-3); font-size: var(--fs-body); }
+.k-sec[data-mark] > .k-empty { padding-left: 44px; }
+
+/* ── row: mark · title · facts · one verb ────────────── */
+.k-row { border-radius: 10px; transition: background var(--t) var(--ease); }
+.k-row-head { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px 0 12px; }
+.k-row-head > .k-btn { position: relative; z-index: 1; flex-shrink: 0; }
+/* the one verb shows where the pointer or the keyboard is; always on a touch screen */
+@media (hover: hover) { .k-row:not(:hover, :focus-within, [data-focus], [data-open]) .k-row-head > .k-btn { opacity: 0; } }
+.k-row[data-focus] { background: var(--k-hover); }
+@media (hover: hover) and (pointer: fine) { .k-row:hover { background: var(--k-hover); } }
+.k-row[data-open] { background: var(--k-open); }
+.k-row-t {
+  flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 16px; row-gap: 1px;
+  padding: 11px 0; text-align: left; color: var(--text); font-size: var(--fs-row); outline: none;
+}
+.k-row-t > span:first-child { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.k-row-t::after, .k-row-t[tabindex]::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+button.k-row-t:focus-visible::after, .k-row-t[tabindex]:focus-visible::after { box-shadow: inset 0 0 0 2px var(--accent-ring); }
+.k-facts { display: flex; gap: 14px; min-width: 0; overflow: hidden; color: var(--text-3); font-size: var(--fs-fact); white-space: nowrap; }
+.k-facts > span { overflow: hidden; text-overflow: ellipsis; }
+/* a row with no title is its facts alone; on the page itself, after the sections, a quiet foot line */
+.k-row-t > span:first-child:empty { display: none; }
+.k-page > .k-row { margin: 14px 4px 0; }
+.k-page > .k-row:not([data-open]) { background: none; }
+.k-row[data-state="done"] .k-row-t { color: var(--text-2); }
+.k-row[data-state="failed"] .k-facts > :last-child { color: var(--red); }
+
+/* ── mark: a glass icon, or a state ──────────────────── */
+.k-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; }
+/* a picture or a video as its own mark */
+.k-sec:has(.k-mark > :is(img, video)) > .k-row > .k-row-head > .k-mark { width: 48px; }
+.k-mark:has(> :is(img, video)) { height: 32px; margin: 6px 0; }
+.k-mark > :is(img, video) { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; background: var(--k-in); pointer-events: none; }
+.k-mark[data-state]::before { content: ""; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; }
+.k-mark[data-state="running"]::before { width: 12px; height: 12px; border: 1.75px solid var(--accent); border-right-color: transparent; animation: k-spin 900ms linear infinite; }
+.k-mark[data-state="waiting"]::before { border: 1.75px solid var(--amber-bright); }
+.k-mark[data-state="done"]::before { width: 5px; height: 10px; border-radius: 0; border: solid var(--green); border-width: 0 1.75px 1.75px 0; transform: translateY(-1px) rotate(42deg); }
+.k-mark[data-state="failed"]::before { background: var(--red); }
+
+/* ── sheet: an opened thing and its one or two verbs ─── */
+.k-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 2px 16px 18px 12px; transform-origin: top left; animation: k-open 240ms var(--ease) both; }
+.k-sec > .k-sheet { padding: 14px 16px 18px; } /* a section that is one form, no row */
+.k-row[data-mark] > .k-sheet, .k-sec[data-mark] > .k-sheet { padding-left: 44px; }
+.k-text { margin: 0; max-width: 66ch; color: var(--text-2); font-size: var(--fs-body); line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.k-media { display: block; max-width: 100%; max-height: 330px; border-radius: 10px; background: var(--media-bg); }
+.k-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 6px 24px; margin: 0; font-size: var(--fs-body); }
+.k-details dt { color: var(--text-3); font-size: var(--fs-label); }
+.k-details dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.k-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 18px; }
+/* a field for words fills its share of the row; a number, a day or a choice keeps its size */
+.k-page:not([data-one]) .k-form > .k-field:has(> :is(input[type="text"], input[type="password"], textarea)) { flex: 1 1 220px; }
+/* an unlabelled field under a result is a quiet line until it is used */
+.k-form > .k-input { max-width: 560px; }
+.k-form > .k-input:placeholder-shown:not(:focus) { padding-left: 0; border-color: transparent; background: transparent; }
+.k-verbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ── button: one, primary or quiet ───────────────────── */
+.k-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px;
+  border-radius: var(--r-ctl); background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500;
+  white-space: nowrap; user-select: none; -webkit-user-select: none; cursor: pointer;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease), opacity var(--t) var(--ease), transform 160ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) { .k-btn:hover { background: var(--k-hover, var(--hover)); color: var(--text); } }
+/* a press is felt at once and let go quickly */
+.k-btn:active { transform: scale(0.97); background: var(--k-press, var(--press)); transition-duration: 100ms; }
+.k-btn.k-primary { background: var(--accent-fill); color: var(--on-accent); box-shadow: 0 1px 2px color-mix(in srgb, var(--accent-fill) 40%, transparent); }
+@media (hover: hover) and (pointer: fine) { .k-btn.k-primary:hover { background: var(--accent-hover); } }
+.k-btn:disabled { opacity: 0.4; pointer-events: none; }
+.k-btn[aria-busy="true"] { opacity: 0.65; cursor: progress; }
+.k-btn > input { display: none; }
+
+/* ── field and pick ──────────────────────────────────── */
+.k-field { display: grid; gap: 6px; min-width: 0; color: var(--text-3); font-size: var(--fs-label); font-weight: 500; }
+.k-input {
+  width: 100%; min-width: 0; height: 34px; padding: 0 11px; border: 1px solid var(--border-2); border-radius: var(--r-ctl);
+  background: var(--panel); color: var(--text); font-size: 14px; font-weight: 400; outline: none;
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+textarea.k-input { height: auto; min-height: 80px; padding: 8px 11px; line-height: 1.5; resize: vertical; }
+input.k-input[type="number"] { width: 112px; }
+.k-page > .k-input, .k-bar { height: 46px; margin-bottom: 40px; padding: 0 16px; border-color: var(--border); border-radius: 12px; font-size: 14.5px; }
+.k-bar { display: flex; align-items: center; gap: 2px; padding: 0 6px 0 0; border: 1px solid var(--border); background: var(--panel); transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease); }
+.k-bar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.k-bar > .k-input, .k-bar > .k-input:focus { height: 100%; padding: 0 16px; border: 0; background: transparent; box-shadow: none; font-size: 14.5px; }
+.k-input::placeholder { color: var(--text-4); }
+.k-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.k-pick { position: relative; display: flex; gap: 2px; width: max-content; max-width: 100%; padding: 2px; border-radius: 8px; background: var(--k-in, var(--hover)); }
+.k-pick > button {
+  position: relative; z-index: 1; height: 30px; padding: 0 14px; border-radius: 6px; color: var(--text-2); font-size: 13.5px; font-weight: 400;
+  transition: color var(--t) var(--ease), transform 160ms var(--ease);
+}
+.k-pick > button:hover { color: var(--text); }
+.k-pick > button:active { transform: scale(0.97); transition-duration: 100ms; }
+.k-pick > [aria-checked="true"] { color: var(--text); }
+/* the chosen one is one raised piece that slides to the next choice (placed by Pick) */
+.k-pick-on {
+  position: absolute; top: 2px; bottom: 2px; left: 0; width: 0; border-radius: 6px; pointer-events: none;
+  background: var(--k-raised, var(--panel)); box-shadow: 0 1px 2px rgba(16, 18, 27, 0.08), 0 0 0 0.5px var(--border-2);
+}
+.k-pick-on[data-moves] { transition: transform 220ms var(--ease-move), width 220ms var(--ease-move); }
+
+/* ── a result, shown as itself (kit/forms) ───────────── */
+.k-result { min-width: 0; }
+.k-doc, .k-mail { max-width: 70ch; padding: 26px 32px; border-radius: 12px; background: var(--k-raised, var(--panel)); box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgba(16, 18, 27, 0.04); color: var(--text); font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+.k-doc > :first-child, .k-mail > :first-child { margin-top: 0; }
+.k-doc > :last-child, .k-mail > :last-child { margin-bottom: 0; }
+.k-doc :is(h1, h2, h3) { margin: 1.1em 0 0.45em; font-family: "Times New Roman", Times, "Tinos", serif; font-weight: 400; line-height: 1.2; letter-spacing: -0.02em; }
+.k-doc h1 { font-size: 27px; } .k-doc h2 { font-size: 21px; } .k-doc h3 { font-size: 17px; }
+.k-doc :is(p, ul, ol, blockquote, .k-table), .k-mail p { margin: 0 0 0.85em; }
+.k-doc :is(ul, ol) { padding-left: 1.3em; }
+.k-doc li + li { margin-top: 0.25em; }
+.k-doc blockquote { padding-left: 14px; border-left: 2px solid var(--border-2); color: var(--text-2); }
+.k-doc code, .k-doc pre, .k-diff pre { font-family: var(--mono); font-size: 12.5px; }
+.k-doc pre { margin: 0 0 0.85em; padding: 10px 14px; max-height: 360px; overflow: auto; border-radius: 8px; background: var(--k-in, var(--hover)); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.k-mail h3 { margin: 16px 0 14px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.k-mail p { white-space: pre-line; }
+.k-mail > .k-details { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.k-answer { margin: 0; max-width: 60ch; color: var(--text); font-size: 15px; line-height: 1.5; letter-spacing: -0.005em; }
+.k-pics { display: grid; gap: 8px; }
+.k-pics[data-n="2"] { grid-template-columns: 1fr 1fr; } .k-pics[data-n="3"] { grid-template-columns: repeat(3, 1fr); }
+.k-pics img { display: block; width: 100%; max-height: 440px; object-fit: contain; border-radius: 10px; background: var(--k-in, var(--hover)); }
+.k-pics:not([data-n="1"]) img { aspect-ratio: 4 / 3; object-fit: cover; }
+audio.k-media { width: min(100%, 480px); background: none; }
+.k-table, .k-diff > section { max-width: 100%; overflow-x: auto; border-radius: 12px; background: var(--k-raised, var(--panel)); box-shadow: 0 0 0 1px var(--border); }
+.k-table table { min-width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.k-table :is(th, td) { padding: 9px 16px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.k-table th { color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+.k-table tr:last-child td { border-bottom: 0; }
+.k-table td[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
+.k-diff { display: grid; gap: 12px; }
+.k-diff h4 { margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--line); color: var(--text-2); font: 500 12.5px var(--mono); }
+.k-diff pre { margin: 0; padding: 6px 0; line-height: 1.6; }
+.k-diff span { display: block; padding: 0 16px; }
+.k-diff [data-l="add"] { background: var(--green-soft); }
+.k-diff [data-l="del"] { background: var(--red-soft); color: var(--text-2); }
+.k-diff [data-l="hunk"] { color: var(--text-4); }
+
+@keyframes k-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes k-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes k-fade { from { opacity: 0; } }
+/* an opened thing grows out of its row: a little smaller, a little soft, then itself */
+@keyframes k-open { from { opacity: 0; transform: translateY(-6px) scale(0.985); filter: blur(3px); } }
+@keyframes k-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 760px) {
+  .k-page { padding: 24px 8px 120px; }
+  .k-title { margin: 0 0 24px 12px; font-size: 26px; }
+  .k-page[data-one] { padding: 32px 16px 96px; }
+  .k-page[data-one] > .k-title { font-size: 28px; }
+  .k-page[data-drop]::after { inset: 60px 8px 8px; }
+  .k-sec + .k-sec { margin-top: 14px; }
+  .k-row-head { min-height: 52px; }
+  .k-sheet, .k-row[data-mark] > .k-sheet, .k-sec[data-mark] > .k-sheet { padding: 0 12px 16px; }
+  .k-btn { height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* less motion, not none: things still fade in; nothing moves or grows */
+  .k-page *, .k-page *::before, .k-page::after { animation-name: k-fade !important; animation-delay: 0ms !important; transition-property: opacity, color, background-color, border-color, box-shadow !important; }
+  .k-mark[data-state="running"]::before { animation: none !important; }
+}

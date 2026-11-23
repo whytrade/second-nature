@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "2026-09-10T20:00:00Z", "message": {"role": "user", "content": "Work out dice odds for three six-sided dice"}, "cwd": "/work/play/dice-sim"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ASSISTANT-REPLY-MARKER done"}]}}

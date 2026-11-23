@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "2026-09-12T20:00:00Z", "message": {"role": "user", "content": "Speed up the dice odds table"}, "cwd": "/work/play/dice-sim"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ASSISTANT-REPLY-MARKER done"}]}}

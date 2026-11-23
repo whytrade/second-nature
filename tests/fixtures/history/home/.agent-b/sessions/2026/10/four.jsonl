@@ -1,0 +1,2 @@
+{"role": "user", "content": "token: abc123-not-real\nWrite release notes for the booking update", "timestamp": 1790600000}
+{"role": "assistant", "content": "ASSISTANT-REPLY-MARKER notes", "timestamp": 1790600005, "tool_calls": [{"function": {"name": "read_file"}}]}

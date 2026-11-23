@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="application-name" content="second-self" />
+    <meta name="apple-mobile-web-app-title" content="second-self" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f4f4f5" media="(prefers-color-scheme: light)" />
+    <title>second-self</title>
+    <link rel="preload" href="/fonts/AlloVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- the page's own colour before its styles arrive: no white flash in dark, no grey in light -->
+    <style>
+      html { background: var(--bg, #1c1c1e); }
+      @media (prefers-color-scheme: light) { html:not([data-theme="dark"]) { background: var(--bg, #f4f4f5); } }
+      html[data-theme="light"] { background: var(--bg, #f4f4f5); }
+    </style>
+    <script>
+      try { var t = localStorage.getItem('sn-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

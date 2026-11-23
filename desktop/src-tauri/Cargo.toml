@@ -1,0 +1,65 @@
+[package]
+name = "second-self-desktop"
+version = "0.1.0"
+description = "A light native window on a second-self workspace"
+edition = "2021"
+publish = false
+rust-version = "1.85"
+
+[lib]
+name = "second_self_desktop"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "second-self"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+tauri = { version = "2.12", features = [] }
+tauri-plugin-dialog = "2.8"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2.5"
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+sha2 = "0.10"
+whoami = { version = "1.6", default-features = false }
+if-addrs = "0.13"
+arboard = { version = "3.7", default-features = false }
+
+# the system's own dictation on Windows (src/voice.rs); the window's frame colours and
+# icons (src/frame.rs)
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Foundation",
+  "Media_SpeechRecognition",
+  "Win32_System_Com",
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_UI_Controls",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_System_LibraryLoader",
+] }
+windows-future = "0.3"
+
+# the debug-only test hook's page snapshot (src/testhook.rs); never in a release build's code
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

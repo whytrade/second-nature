@@ -1,0 +1,39 @@
+# What the media pack shows in the app (docs/packs.md, "Add a view").
+# The app draws it from its own parts; this file only names tools and fields.
+
+[[view]]
+key = "videos"            # the page is /v/media/videos
+name = "Videos"
+mark = "video"
+
+  [[view.section]]
+  key = "all"
+  name = "Newest first"
+  read = "media.videos"   # a read tool of this pack; runs each time the page opens
+  rows = "items"          # its output's list: one row each
+  title = "name"
+  facts = ["project", "height", "length"]
+  details = ["frame", "size", "codec", "made"]
+  video = "url"           # played when a row opens
+
+    [view.section.verb]   # the one verb on each row
+    label = "Resize"
+    tool = "media.transcode"
+    from_row = { input = "path" }
+    input = { height = 720 }
+    ask = ["height", "format"]
+
+[[view]]
+key = "pictures"          # the page is /v/media/pictures
+name = "Pictures"
+mark = "image"
+
+  [[view.section]]
+  key = "all"
+  name = "Newest first"
+  read = "media.pictures"
+  rows = "items"
+  title = "name"
+  facts = ["project", "kind", "size"]
+  details = ["made", "path"]
+  image = "url"           # shown when a row opens

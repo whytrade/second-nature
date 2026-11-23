@@ -1,0 +1,15 @@
+.git
+.venv
+.pgdata
+.pytest_cache
+.ruff_cache
+**/__pycache__
+**/*.pyc
+data
+workspace
+test-results
+web/node_modules
+web/dist
+.env
+tests
+docs

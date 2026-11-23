@@ -1,0 +1,1 @@
+Not a session: a file in the same user folder, never sent.

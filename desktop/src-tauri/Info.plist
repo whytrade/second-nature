@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- the workspace's page can take a task by voice: the system asks the person first -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Say a task instead of typing it.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Turn what you say into a task.</string>
+</dict>
+</plist>

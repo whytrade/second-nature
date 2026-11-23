@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470" role="img" aria-label="compiled priors loop"><style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.bg{fill:#ffffff}.card{fill:#f6f7f9;stroke:#d0d4da;stroke-width:1.5}.box{fill:#ffffff;stroke:#c3c8cf;stroke-width:1.5}
+.t{fill:#1f2328;font-size:15px;font-weight:600}.s{fill:#5f6670;font-size:12.5px}.h{fill:#1f2328;font-size:18px;font-weight:700}
+.ac{fill:#eef0fd;stroke:#5b63e6;stroke-width:1.5}.act{fill:#3f47c9;font-size:13px;font-weight:600}
+.am{fill:#fbf3e2;stroke:#d9a441;stroke-width:1.5}.amt{fill:#8a6414;font-size:13px;font-weight:600}
+.ln{stroke:#8a919b;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.la{stroke:#5b63e6;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ic{stroke:#5f6670;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ar{fill:#8a919b}.ara{fill:#5b63e6}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0f1115}.card{fill:#181b21;stroke:#343a43}.box{fill:#1f232a;stroke:#3d444e}
+.t,.h{fill:#e6e8eb}.s{fill:#9aa1ab}.ac{fill:#1e2140;stroke:#7d84f0}.act{fill:#aeb3ff}
+.am{fill:#2e2614;stroke:#d9a441}.amt{fill:#f0c46a}.ln{stroke:#6b727c}.ar{fill:#6b727c}.ic{stroke:#9aa1ab}
+.la{stroke:#7d84f0}.ara{fill:#7d84f0}}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ar"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ara"/></marker></defs><rect class="bg" width="1000" height="470" rx="6"/>
+<text class="h" x="24" y="40">Compiled priors</text><text class="s" x="190" y="40">your edits become facts you can confirm</text>
+<rect class="box" x="24" y="70" width="160" height="64" rx="6"/><text class="t" x="104" y="98" text-anchor="middle">Proposal</text><text class="s" x="104" y="118" text-anchor="middle">from an AI app</text>
+<path class="ln" d="M186 102H214" marker-end="url(#a)"/>
+<rect class="ac" x="218" y="70" width="170" height="64" rx="6"/><text class="act" x="303" y="98" text-anchor="middle">You edit / accept</text><text class="s" x="303" y="118" text-anchor="middle">human gate</text>
+<path class="ln" d="M390 102H418" marker-end="url(#a)"/>
+<rect class="box" x="422" y="70" width="180" height="64" rx="6"/><text class="t" x="512" y="98" text-anchor="middle">Feed</text><text class="s" x="512" y="118" text-anchor="middle">deduped corrections, n/N</text>
+<path class="ln" d="M604 102H632" marker-end="url(#a)"/>
+<rect class="box" x="636" y="70" width="150" height="64" rx="6"/><text class="t" x="711" y="98" text-anchor="middle">Compiler</text><text class="s" x="711" y="118" text-anchor="middle">n ≥ 3 and n/N ≥ 0.8</text>
+<path class="ln" d="M711 136V170" marker-end="url(#a)"/>
+<rect class="card" x="24" y="174" width="952" height="150" rx="6"/>
+<text class="s" x="44" y="200">one field · two columns</text>
+<rect class="am" x="440" y="214" width="300" height="92" rx="6"/>
+<text class="amt" x="460" y="240">derived_value</text><text class="s" x="460" y="262">compiler-owned, rewritten on recompile</text>
+<rect class="am" x="460" y="276" width="140" height="22" rx="4"/><text class="amt" x="530" y="292" text-anchor="middle" style="font-size:12px">height = 720 · 4/5</text>
+<path class="la" d="M438 260H368" marker-end="url(#b)"/>
+<rect class="ac" x="268" y="246" width="96" height="30" rx="4"/><text class="act" x="316" y="266" text-anchor="middle">Confirm</text>
+<path class="la" d="M266 260H246" marker-end="url(#b)"/>
+<rect class="box" x="44" y="214" width="200" height="92" rx="6"/>
+<text class="t" x="60" y="240" style="font-size:13px">confirmed_value</text><text class="s" x="60" y="262">human-owned, only via</text><text class="s" x="60" y="280">the confirm door</text>
+<text class="s" x="760" y="240">recompile disagrees</text><text class="s" x="760" y="258">with a confirmed value</text><text class="s" x="760" y="276">→ contested + a new</text><text class="s" x="760" y="294">fact proposal</text>
+<text class="t" x="24" y="360">Resolve order: trust before specificity</text>
+<g font-size="12">
+<rect class="ac" x="24" y="374" width="96" height="26" rx="4"/><text class="act" x="72" y="392" text-anchor="middle">confirmed</text>
+<text class="s" x="128" y="392">›</text>
+<rect class="am" x="140" y="374" width="84" height="26" rx="4"/><text class="amt" x="182" y="392" text-anchor="middle">derived</text>
+<text class="s" x="240" y="392">then</text>
+<rect class="box" x="276" y="374" width="80" height="26" rx="4"/><text class="s" x="316" y="392" text-anchor="middle">work item</text>
+<text class="s" x="362" y="392">›</text>
+<rect class="box" x="374" y="374" width="62" height="26" rx="4"/><text class="s" x="405" y="392" text-anchor="middle">party</text>
+<text class="s" x="442" y="392">›</text>
+<rect class="box" x="454" y="374" width="90" height="26" rx="4"/><text class="s" x="499" y="392" text-anchor="middle">party class</text>
+<text class="s" x="550" y="392">›</text>
+<rect class="box" x="562" y="374" width="48" height="26" rx="4"/><text class="s" x="586" y="392" text-anchor="middle">org</text></g>
+<rect class="am" x="24" y="420" width="952" height="34" rx="6"/>
+<text class="amt" x="500" y="442" text-anchor="middle">A derived prior never gates send / spend / delete / publish, and never auto-passes a human gate.</text>
+</svg>

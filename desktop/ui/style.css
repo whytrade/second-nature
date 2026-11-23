@@ -1,0 +1,75 @@
+/* The app's own screens: the product's white light theme (and its dark one, as the
+   workspace has), its two-bar mark, its type. tone.js gives the window's own colour. */
+@font-face { font-family: "Allo"; src: url("fonts/AlloVariable.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+:root {
+  --bg: #ffffff; --panel: #f4f4f5; --row-hover: #ececee; --text: #161618; --text-2: #4b4b52; --text-3: #67676f;
+  --border: rgba(20, 20, 30, 0.1); --accent: #5f6cf6; --accent-fill: #4f5bf0; --accent-hover: #4652e6;
+  --ring: rgba(95, 108, 246, 0.45); --select: rgba(95, 108, 246, 0.18); --thumb: rgba(20, 20, 30, 0.2); --thumb-hover: rgba(20, 20, 30, 0.36);
+  --a: #f5a50b; --i: #5865f2;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1c1e; --panel: #242426; --row-hover: #2d2d30; --text: #ececee; --text-2: #aeaeb4; --text-3: #95959c;
+    --border: rgba(255, 255, 255, 0.11); --accent: #6e7bff; --accent-fill: #5560f2; --accent-hover: #4d59ee;
+    --ring: rgba(110, 123, 255, 0.62); --select: rgba(110, 123, 255, 0.28); --thumb: rgba(255, 255, 255, 0.18); --thumb-hover: rgba(255, 255, 255, 0.32);
+    --a: #ffbe4d; --i: #7581ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --panel: #242426; --row-hover: #2d2d30; --text: #ececee; --text-2: #aeaeb4; --text-3: #95959c;
+  --border: rgba(255, 255, 255, 0.11); --accent: #6e7bff; --accent-fill: #5560f2; --accent-hover: #4d59ee;
+  --ring: rgba(110, 123, 255, 0.62); --select: rgba(110, 123, 255, 0.28); --thumb: rgba(255, 255, 255, 0.18); --thumb-hover: rgba(255, 255, 255, 0.32);
+  --a: #ffbe4d; --i: #7581ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+html { background: var(--bg); }
+body {
+  background: var(--bg); color: var(--text);
+  font: 15px/1.45 "Allo", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; cursor: default;
+}
+::selection { background: var(--select); }
+img, svg, a { -webkit-user-drag: none; }
+main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px 48px; text-align: center; }
+.mark { width: 56px; height: 56px; margin-bottom: 22px; }
+.mark .a { fill: var(--a); } .mark .i { fill: var(--i); }
+[data-state="opening"] .mark .a { animation: breathe 2.4s ease-in-out infinite; }
+[data-state="opening"] .mark .i { animation: breathe 2.4s ease-in-out -1.2s infinite; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+[data-state="away"] .mark, [data-state="none"] .mark { opacity: 0.55; filter: grayscale(0.6); }
+h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 6px; min-height: 1px; }
+p { margin: 0 0 22px; color: var(--text-3); font-size: 14px; max-width: 340px; }
+p:empty { display: none; }
+.acts { display: flex; gap: 8px; }
+.btn {
+  font: inherit; font-weight: 600; font-size: 14px; padding: 9px 18px; border-radius: 8px; cursor: default;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); transition: background .15s;
+}
+.btn:hover { background: var(--panel); }
+.btn.primary { border-color: transparent; background: var(--accent-fill); color: #fff; }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn:focus-visible, .input:focus-visible, .quiet:focus-visible, .row:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.btn:disabled { opacity: 0.5; }
+.quiet { margin-top: 18px; font: inherit; font-size: 13px; color: var(--text-3); background: none; border: 0; cursor: default; }
+.quiet:hover { color: var(--text); }
+.typed { display: flex; gap: 8px; margin-top: 18px; width: min(340px, 100%); }
+.input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); user-select: text; -webkit-user-select: text; cursor: text; }
+.input::placeholder { color: var(--text-3); opacity: 0.7; }
+.found { display: flex; flex-direction: column; gap: 6px; width: min(360px, 100%); margin-bottom: 8px; max-height: 50vh; overflow-y: auto; }
+.found:empty { display: none; }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--panel); color: var(--text); border: 0; font: inherit; text-align: left; cursor: default; flex-shrink: 0; }
+.row:hover { background: var(--row-hover); }
+.row b { flex: 1; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row span { color: var(--text-3); font-size: 12.5px; }
+.row i { font-style: normal; color: var(--accent); font-size: 13px; font-weight: 600; }
+[hidden] { display: none !important; }
+/* Windows: thin, quiet scroll bars in the screen's own tones, not a browser's */
+.os-windows ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+.os-windows ::-webkit-scrollbar-thumb { min-height: 36px; border: 3px solid transparent; border-radius: 6px; background: var(--thumb); background-clip: padding-box; }
+.os-windows ::-webkit-scrollbar-thumb:hover { background-color: var(--thumb-hover); }
+.os-windows ::-webkit-scrollbar-button, .os-windows ::-webkit-scrollbar-corner { display: none; background: transparent; }
+@media (prefers-reduced-motion: reduce) { .mark rect { animation: none !important; } }

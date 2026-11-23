@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "local",
+  "description": "The app's own screens (opening, can't reach): find the workspace and look again. Nothing else.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-connect", "allow-look-again"]
+}

@@ -1,0 +1,87 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sn
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sn}
+      POSTGRES_DB: second_nature
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sn -d second_nature"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  # Test database: schema is dropped + rebuilt at the start of each pytest
+  # session. Only started with:  docker compose --profile test up -d postgres_test
+  postgres_test:
+    image: postgres:16
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: sn
+      POSTGRES_PASSWORD: sn
+      POSTGRES_DB: second_nature_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sn -d second_nature_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  # A server: docker compose --profile app up -d --build   (SETUP.md, "A server")
+  # The database above, then the app in one container (migrations, then the API serving
+  # the built web app, with the worker inside it), then the TLS proxy in front: the only
+  # thing published to the world (80 for the certificate, 443). Read from .env next to
+  # this file: PUBLIC_URL (https://<the address people open>), SMTP_URL and SMTP_FROM
+  # (sign-in links go by email), POSTGRES_PASSWORD, and SERVER_DATABASE_URL for a
+  # hosted database instead of the one here. Files and the desktop app's update key
+  # stay on the appdata volume; the certificate on tlsdata.
+  app:
+    build: .
+    profiles: ["app"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${SERVER_DATABASE_URL:-postgresql://sn:${POSTGRES_PASSWORD:-sn}@postgres:5432/second_nature}
+      APP_ENV: prod
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      INSTANCE_NAME: ${INSTANCE_NAME:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      SMTP_URL: ${SMTP_URL:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    # This computer only (checks from the box itself); the world comes through tls.
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - appdata:/data
+    restart: unless-stopped
+
+  # TLS in front: a certificate for PUBLIC_URL's name, renewed by itself (the name must
+  # point at this box, and ports 80 and 443 must be open to it).
+  tls:
+    image: caddy:2.8
+    profiles: ["app"]
+    depends_on:
+      - app
+    command: ["caddy", "reverse-proxy", "--from", "${PUBLIC_URL:-https://localhost}", "--to", "app:8000"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - tlsdata:/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  appdata:
+  tlsdata:

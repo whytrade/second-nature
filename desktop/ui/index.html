@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>second-self</title>
+  <script src="tone.js"></script>
+  <link rel="preload" href="fonts/AlloVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="screen" data-state="opening" aria-live="polite">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+      <rect class="a" x="3" y="4.5" width="13.5" height="6" rx="3"/>
+      <rect class="i" x="7.5" y="13.5" width="13.5" height="6" rx="3"/>
+    </svg>
+    <h1 id="title"></h1>
+    <p id="line"></p>
+    <div id="found" class="found"></div>
+    <div class="acts">
+      <button id="again" type="button" class="btn primary" hidden>Try again</button>
+    </div>
+    <form id="typed" class="typed" hidden>
+      <input id="address" class="input" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:5173" aria-label="Address">
+      <button type="submit" class="btn">Open</button>
+    </form>
+    <button id="other" type="button" class="quiet" hidden>Enter its address</button>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

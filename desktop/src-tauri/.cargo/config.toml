@@ -1,0 +1,5 @@
+# Windows build from a Mac or Linux machine: the GNU target with the mingw-w64
+# toolchain (brew install mingw-w64 nsis). On Windows itself this is unused.
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+ar = "x86_64-w64-mingw32-ar"

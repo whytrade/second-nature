@@ -1,0 +1,2 @@
+{"role": "user", "message": {"content": [{"type": "text", "text": "Fix the booking form date picker"}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit", "input": {}}, {"type": "text", "text": "ASSISTANT-REPLY-MARKER done"}]}}
