@@ -427,3 +427,32 @@ def test_an_answered_stage_lapses_with_the_accept(two_tenants):
     laptop.post(f"/api/auth/asks/{ask_id}/accept")
     shift("answered_at", timedelta(seconds=device_asks.TAKE_SECONDS + 1), ask_id)
     assert laptop.get("/api/auth/asks").json()["answered"] == []
+
+
+# --- through a proxy (the server's TLS proxy, docker-compose.yml) --------------------------
+
+
+def test_through_an_untrusted_proxy_nobody_is_on_the_local_network(two_tenants, monkeypatch):
+    """The proxy's own address is local: taken as the visitor's, it would let
+    anyone on the internet ask, and any screen anywhere see and answer asks."""
+    from backend.config import settings  # noqa: PLC0415
+
+    monkeypatch.setattr(settings, "trusted_proxies", "")
+    a, _ = two_tenants
+    outsider = TestClient(app, client=("172.18.0.3", 5000), headers={"X-Forwarded-For": "203.0.113.9"})
+    assert ask(outsider).status_code == 403 and rows() == []
+    far_screen = TestClient(app, client=("172.18.0.3", 5001), headers={"X-Forwarded-For": "203.0.113.9"})
+    far_screen.cookies.set(auth.COOKIE, auth.create_session(a.user_id, a.tenant_id))
+    assert ask(device()).status_code == 200  # a phone straight in, on the network
+    assert far_screen.get("/api/auth/asks").json()["asks"] == []
+
+
+def test_through_a_trusted_proxy_the_visitors_own_address_counts(two_tenants, monkeypatch):
+    from backend.config import settings  # noqa: PLC0415
+
+    monkeypatch.setattr(settings, "trusted_proxies", "172.18.0.0/16")
+    outsider = TestClient(app, client=("172.18.0.3", 5000), headers={"X-Forwarded-For": "203.0.113.9"})
+    assert ask(outsider).status_code == 403
+    phone = TestClient(app, client=("172.18.0.3", 5002), headers={"X-Forwarded-For": PHONE})
+    assert ask(phone).status_code == 200
+    assert str(rows()[0]["address"]) == PHONE

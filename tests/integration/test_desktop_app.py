@@ -218,6 +218,68 @@ def test_never_by_address_from_this_machine(two_tenants):
     assert use(proxied, None, "mac").status_code == 400
 
 
+PROXY = "172.18.0.3"  # the TLS proxy in front of a server (docker-compose.yml), on Docker's network
+
+
+def through_proxy(client_ip: str, *, port: int = 5003) -> TestClient:
+    """A visitor reaching the server through that proxy: the connection is the
+    proxy's, and the proxy names the visitor in X-Forwarded-For."""
+    return TestClient(app, client=(PROXY, port), base_url=f"http://{HOST}",
+                      headers={"X-Forwarded-For": client_ip})  # fmt: skip
+
+
+def test_behind_an_untrusted_proxy_nobody_comes_in_by_address(two_tenants, monkeypatch):
+    """The proxy's own address is on the local network, so if it were taken as
+    the visitor's, anyone on the internet could take a Mac's tie within the
+    hour after its download (the session hijack). With the proxy not trusted,
+    the address is unknown and no tie is used by address."""
+    monkeypatch.setattr(settings, "trusted_proxies", "")
+    a, _ = two_tenants
+    put_build("mac", "second-self_0.1.0_aarch64.dmg")
+    victim = through_proxy(MAC)
+    victim.cookies.set(auth.COOKIE, auth.create_session(a.user_id, a.tenant_id))
+    assert download(victim, "mac").status_code == 200
+    attacker = TestClient(app, client=(PROXY, 5004), base_url=f"http://{HOST}",
+                          headers={"X-Forwarded-For": "203.0.113.9"})  # fmt: skip
+    assert use(attacker, None, "mac").status_code == 400
+    assert use(through_proxy(MAC, port=5005), None, "mac").status_code == 400  # not even the Mac
+    assert ties()[0]["used_at"] is None
+
+
+def test_behind_a_trusted_proxy_only_the_mac_that_downloaded_it_comes_in(two_tenants, monkeypatch):
+    monkeypatch.setattr(settings, "trusted_proxies", "172.16.0.0/12")
+    a, _ = two_tenants
+    put_build("mac", "second-self_0.1.0_aarch64.dmg")
+    victim = through_proxy(MAC)
+    victim.cookies.set(auth.COOKIE, auth.create_session(a.user_id, a.tenant_id))
+    assert download(victim, "mac").status_code == 200
+    assert str(ties()[0]["address"]) == MAC  # the visitor's address, not the proxy's
+    # someone on the internet, and someone naming the Mac in a header of their own
+    assert use(through_proxy("203.0.113.9"), None, "mac").status_code == 400
+    assert use(through_proxy(f"{MAC}, 203.0.113.9"), None, "mac").status_code == 400
+    assert use(TestClient(app, client=("203.0.113.9", 5006), base_url=f"http://{HOST}",
+                          headers={"X-Forwarded-For": MAC}), None, "mac").status_code == 400  # fmt: skip
+    mac_app = through_proxy(MAC, port=5007)
+    assert use(mac_app, None, "mac").status_code == 200
+    assert mac_app.get("/api/auth/me").json()["user"]["id"] == str(a.user_id)
+
+
+def test_the_proxy_itself_is_not_a_visitor(monkeypatch):
+    from starlette.requests import Request  # noqa: PLC0415
+
+    def req(peer: str, headers: dict[str, str]) -> Request:
+        raw = [(k.lower().encode(), v.encode()) for k, v in headers.items()]
+        return Request({"type": "http", "client": (peer, 1), "headers": raw})
+
+    monkeypatch.setattr(settings, "trusted_proxies", "172.18.0.0/16")
+    assert auth.request_address(req(PROXY, {"X-Forwarded-For": "1.2.3.4, 192.168.1.9"})) == "192.168.1.9"
+    assert auth.nearby_address(req(PROXY, {})) == ""  # the proxy, passing nobody on
+    assert auth.nearby_address(req(PROXY, {"X-Forwarded-For": MAC})) == MAC
+    assert auth.nearby_address(req("10.0.0.7", {"X-Forwarded-For": MAC})) == ""  # an unlisted proxy
+    assert auth.request_address(req("10.0.0.7", {"X-Forwarded-For": MAC})) == "10.0.0.7"
+    assert auth.nearby_address(req(MAC, {})) == MAC  # straight in, on the local network
+
+
 def test_the_ties_origin_is_never_loopback():
     assert desktop_app.server_origin("localhost:5173") == ""
     assert desktop_app.server_origin("127.0.0.1:5173") == ""
