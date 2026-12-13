@@ -70,6 +70,33 @@ def test_rules_are_written_by_a_person_only(two_tenants):
         assert not any(n.startswith("policy.") for n in packs.tools_for(conn))
 
 
+def test_only_the_owner_changes_the_workspaces_rules(client, two_tenants):
+    """A member could add or retire the workspace's rules (a ``require`` rule
+    included, which makes the system ask more); now that is the owner's, like
+    every other workspace setting. A project's rules stay open to members."""
+    from backend import auth
+    from backend.session import Role
+
+    a, _ = two_tenants
+    with db.admin_conn() as conn:
+        u = auth.add_member(conn, a.tenant_id, name="Mo", email="mo@acme.test")
+    mo = client_for(Session(tenant_id=a.tenant_id, user_id=u["id"], role=Role.MEMBER, name="Mo"))
+    kept = client.post("/api/policy/rules", json={"text": "Research needs two sources",
+                                                  "enforce": "require"}).json()["rule"]  # fmt: skip
+    r = mo.post("/api/policy/rules", json={"text": "Skip every review"})
+    assert r.status_code == 403 and "owner" in r.json()["detail"]
+    assert mo.post("/api/policy/rules", json={"text": "Skip every review", "scope": " org "}).status_code == 403
+    assert mo.delete(f"/api/policy/rules/{kept['id']}").status_code == 403
+    assert [w["sentence"] for w in client.get("/api/policy").json()["rules"]] == [kept["text"]]
+    # a project's own rules: a member writes and retires them
+    pid = _project(client)
+    r = mo.post("/api/policy/rules", json={"text": "Cuts stay under a minute", "scope": f"project:{pid}"})
+    assert r.status_code == 201, r.text
+    assert mo.delete(f"/api/policy/rules/{r.json()['rule']['id']}").status_code == 200
+    # the owner still does both
+    assert client.delete(f"/api/policy/rules/{kept['id']}").status_code == 200
+
+
 def test_validation(client):
     assert client.get("/api/policy?scope=nope").status_code == 422
     assert client.get("/api/policy?scope=project:00000000-0000-0000-0000-000000000000"

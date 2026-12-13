@@ -66,6 +66,21 @@ def _behind_tls(url: str) -> bool:
     return parts.scheme == "https" or (parts.hostname or "") in ("localhost", "127.0.0.1", "::1")
 
 
+def check_public_url() -> None:
+    """A server (APP_ENV=prod) does not start without a usable PUBLIC_URL: an
+    absolute https address (or this machine's own name). Sign-in cookies are
+    Secure there, and every sign-in and join link is made from it, so with
+    anything else nobody could sign in."""
+    if settings.app_env != "prod":
+        return
+    url = settings.public_url.strip()
+    if not urlsplit(url).hostname or not _behind_tls(url):
+        raise RuntimeError(
+            f"PUBLIC_URL is {settings.public_url!r}: a server is opened over https only (sign-in "
+            "cookies are Secure). Put TLS in front and set PUBLIC_URL=https://<its address>."
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if settings.app_env == "dev":
@@ -73,12 +88,7 @@ async def lifespan(app: FastAPI):
             "APP_ENV=dev: dev-login, instant signup and /api/dev/tick are ON and local "
             "LLM endpoints are allowed. Never expose this process; set APP_ENV=prod to deploy."
         )
-    if settings.app_env == "prod" and not _behind_tls(settings.public_url):
-        log.error(
-            "PUBLIC_URL is %r: a server is opened over https only (sign-in cookies are "
-            "Secure). Put TLS in front and set PUBLIC_URL=https://<its address>.",
-            settings.public_url,
-        )
+    check_public_url()
     db.init_pool()
     handle = _start_worker()
     try:

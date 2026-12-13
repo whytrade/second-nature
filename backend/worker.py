@@ -65,6 +65,7 @@ WORKER_ID = f"{socket.gethostname()}:{os.getpid()}:{secrets.token_hex(3)}"
 INTERVAL_SECONDS = 2.0
 RECOVER_EVERY_SECONDS = 30.0
 PULL_EVERY_SECONDS = 30.0  # how often wanted pulls are looked for (a new source's first, one cut off)
+SWEEP_EVERY_SECONDS = 3600.0  # how often expired sign-ins and links are deleted
 DRAIN_SECONDS = 5.0  # on stop, how long runs in flight may take to finish
 
 # Set while the worker stops: a run that fails then is not settled (the
@@ -1314,6 +1315,22 @@ def _start_learning() -> None:
     _learner.start()
 
 
+# --- expired sign-ins ---------------------------------------------------------------------
+
+
+def sweep_expired_sign_ins() -> int:
+    """Delete sign-ins and links that can no longer be used (each is refused
+    once expired anyway): sessions past their end, sign-in links a day past
+    theirs, join links and device codes a week past theirs (a sign-in link may
+    still name a join link for its few minutes). Platform tables, no tenant:
+    the same admin connection that looks them up. Returns how many went."""
+    with db.admin_conn() as conn:
+        n = db.execute(conn, "DELETE FROM auth_sessions WHERE expires_at < now()")
+        n += db.execute(conn, "DELETE FROM magic_links WHERE expires_at < now() - interval '1 day'")
+        n += db.execute(conn, "DELETE FROM join_links WHERE expires_at < now() - interval '7 days'")
+    return n
+
+
 # --- inline loop -------------------------------------------------------------------------
 
 
@@ -1328,13 +1345,17 @@ def _loop(stop: threading.Event, dispatcher: Dispatcher) -> None:
     """Fill free slots whenever a run finishes or every INTERVAL_SECONDS; look
     for runs a stopped worker left behind at the start and every
     RECOVER_EVERY_SECONDS; start the pulls that are wanted every
-    PULL_EVERY_SECONDS; take learning steps while any is wanted."""
-    swept = pulled = None
+    PULL_EVERY_SECONDS; take learning steps while any is wanted; delete expired
+    sign-ins at the start and every SWEEP_EVERY_SECONDS."""
+    swept = pulled = cleared = None
     while not stop.is_set():
         try:
             if swept is None or time.monotonic() - swept >= RECOVER_EVERY_SECONDS:
                 swept = time.monotonic()
                 recover_interrupted()
+            if cleared is None or time.monotonic() - cleared >= SWEEP_EVERY_SECONDS:
+                cleared = time.monotonic()
+                sweep_expired_sign_ins()
             if pulled is None or time.monotonic() - pulled >= PULL_EVERY_SECONDS:
                 pulled = time.monotonic()
                 _start_pulls()
