@@ -54,6 +54,7 @@ from ..llm import (
     LLMResult,
     check_base_url,
     llm_config,
+    no_redirects_client,
     parse_endpoint_route,
     parse_route,
     record_usage,
@@ -326,7 +327,7 @@ def probe(base_url: str, api_key: str, model: str) -> dict[str, Any]:
         base_url=base_url or None,
         timeout=20.0,
         max_retries=0,
-        http_client=httpx.Client(transport=_transport) if _transport is not None else None,
+        http_client=no_redirects_client(transport=_transport),
     )
     t0 = time.monotonic()
     try:

@@ -35,8 +35,12 @@ never followed when files are read); no hooks; no prompts of any kind
 it cannot reach a terminal); a time limit; a size ceiling on the clone; an
 allowlisted environment (no database address, no keys). A private repository
 works only when this computer's own git can already reach it (its ssh keys or
-a stored sign-in); the app keeps no token. What git says is never shown: a
-failure is one plain line.
+a stored sign-in); the app keeps no token. On a server (``APP_ENV=prod``) the
+computer's sign-ins are its operator's, so git runs with none of them (an empty
+home, no ssh agent or keys, no git config), follows no redirect, and never
+reaches the server's own machine or private network (``guard``; link-local and
+cloud metadata addresses are refused everywhere). What git says is never
+shown: a failure is one plain line.
 
 The clone: ``DATA_DIR/clones/<tenant>/<source>``, beside the workspaces'
 stored files and never among them.
@@ -56,10 +60,10 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 from uuid import UUID, uuid4
 
-from . import db, folder_links, tools
+from . import db, folder_links, netguard, tools
 from .config import settings
 from .session import Role, Session
 
@@ -76,6 +80,7 @@ UNREACHABLE = "Can't reach it"
 TOO_SLOW = "Took too long"
 EMPTY = "Nothing in it yet"
 COULD_NOT = "Couldn't pull it"
+NOT_OPENED = "The server doesn't open that address"
 
 
 def too_large() -> str:
@@ -429,9 +434,32 @@ def available() -> bool:
     return shutil.which("git") is not None
 
 
+# On a server (APP_ENV=prod) the computer's own sign-ins belong to its operator,
+# not to the workspaces on it: git gets an empty home of its own, no ssh agent,
+# no ssh keys or ssh config, and no system or user git config (so no stored
+# sign-in and no credential helper).
+_SERVER_DROP_ENV = frozenset(
+    "SSH_AUTH_SOCK XDG_CONFIG_HOME APPDATA LOCALAPPDATA USERPROFILE HOMEDRIVE HOMEPATH".split()
+)
+_SERVER_SSH = (
+    "ssh -o BatchMode=yes -F /dev/null -o IdentitiesOnly=yes -o IdentityAgent=none "
+    "-o IdentityFile=/dev/null"
+)
+_server_home: Path | None = None
+
+
+def _empty_home() -> Path:
+    """A home folder with nothing in it, made once per process (mode 0700)."""
+    global _server_home
+    if _server_home is None or not _server_home.is_dir():
+        _server_home = Path(tempfile.mkdtemp(prefix="sn-git-home-"))
+    return _server_home
+
+
 def _env() -> dict[str, str]:
     """The child's whole environment: what git needs to reach a repository the
-    way this computer already can, and nothing that would let it ask."""
+    way this computer already can, and nothing that would let it ask. On a
+    server, not even the way this computer already can (see above)."""
     env = {k: v for k, v in os.environ.items() if k in _KEEP_ENV}
     env.update(
         LC_ALL="C",
@@ -444,6 +472,11 @@ def _env() -> dict[str, str]:
         GIT_LFS_SKIP_SMUDGE="1",
         GIT_PROTOCOL_FROM_USER="0",
     )
+    if not settings.is_own_computer:
+        for k in _SERVER_DROP_ENV:
+            env.pop(k, None)
+        env.update(HOME=str(_empty_home()), GIT_CONFIG_NOSYSTEM="1",
+                   GIT_CONFIG_GLOBAL=os.devnull, GIT_SSH_COMMAND=_SERVER_SSH)  # fmt: skip
     return env
 
 
@@ -454,6 +487,8 @@ def _git(addr: Address, *args: str) -> list[str]:
     config = dict(_CONFIG)
     if addr.local:
         config["protocol.file.allow"] = "always"
+    if not settings.is_own_computer:
+        config["http.followRedirects"] = "false"  # only the address that was checked
     out = [exe]
     for k, v in config.items():
         out += ["-c", f"{k}={v}"]
@@ -575,8 +610,37 @@ def stop_all() -> None:
         stop(k)
 
 
+def _host_port(addr: Address) -> tuple[str, int]:
+    """Where git will connect for this address: its host and port."""
+    if addr.url.startswith(("https://", "ssh://")):
+        parts = urlsplit(addr.url)
+        default = 443 if parts.scheme == "https" else 22
+        return (parts.hostname or "", parts.port or default)
+    hit = _SCP.fullmatch(addr.url)
+    return ((hit.group("host") if hit else "").strip("[]"), 22)
+
+
+def guard(addr: Address) -> None:
+    """Every address the repository's name resolves to must be one git may
+    open from here: never link-local or a cloud's metadata address; on a
+    server (APP_ENV=prod) never this machine or its private network either.
+    Checked before every command that reaches the remote."""
+    if addr.local:
+        return
+    host, port = _host_port(addr)
+    if not host:
+        raise PullFailed(NOT_OPENED)
+    try:
+        netguard.check_host(host, port, allow_private=settings.is_own_computer)
+    except netguard.BlockedURL as e:
+        if "cannot resolve" in str(e):
+            raise PullFailed(UNREACHABLE, str(e)) from None
+        raise PullFailed(NOT_OPENED, str(e)) from None
+
+
 def remote_head(addr: Address, *, key: UUID | None = None) -> str:
     """The commit the remote's HEAD names now (``git ls-remote``)."""
+    guard(addr)
     out = _run(_git(addr, "ls-remote", "--", addr.url, "HEAD"), key=key,
                timeout=min(LS_REMOTE_TIMEOUT, settings.git_timeout_s))  # fmt: skip
     for line in out.splitlines():
@@ -590,6 +654,7 @@ def fetch(addr: Address, dest: Path, *, key: UUID | None = None) -> None:
     """Bring the clone at ``dest`` to the remote's current head: a shallow
     clone the first time (into a sibling folder, then moved into place), a
     shallow fetch after. A clone that no longer works is started again."""
+    guard(addr)
     timeout = settings.git_timeout_s
     if (dest / ".git").is_dir():
         d = str(dest)

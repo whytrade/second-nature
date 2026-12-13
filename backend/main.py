@@ -16,6 +16,7 @@ default: the gateway stays off the public internet unless deliberately bound).
 from __future__ import annotations
 
 import importlib
+import ipaddress
 import logging
 import pkgutil
 from contextlib import asynccontextmanager
@@ -24,7 +25,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 
 from . import db, reach, routers, tools
 from .config import settings
@@ -120,9 +121,107 @@ class _Reach:
         await self.app(scope, receive, send)
 
 
+def _host_name(header: str) -> str:
+    """The name in a ``Host`` header, lower case, without port or brackets."""
+    raw = header.strip().lower()
+    if raw.startswith("["):
+        return raw[1:].split("]", 1)[0]
+    if raw.count(":") == 1:
+        raw = raw.split(":", 1)[0]
+    return raw.rstrip(".")
+
+
+# The in-process test client's name, only in a process started for tests (a test
+# may switch APP_ENV afterwards to act as a server).
+_TEST_HOSTS = ("testserver",) if settings.app_env == "test" else ()
+
+
+def host_allowed(header: str) -> bool:
+    """Is this ``Host`` one the app answers to? A web page elsewhere can point
+    its own name at this machine (DNS rebinding) and then read and act on the
+    app as its own origin, with this machine's trust; refusing names the app
+    does not own stops that. Allowed: an address typed as a number,
+    ``localhost``, a ``.local`` network name (never looked up on the
+    internet), and the names in ``PUBLIC_URL`` / ``PUBLIC_URL_ADDRESS``."""
+    name = _host_name(header)
+    if not name:
+        return False
+    try:
+        ipaddress.ip_address(name.split("%")[0])
+        return True
+    except ValueError:
+        pass
+    if name == "localhost" or name.endswith((".localhost", ".local")):
+        return True
+    if name in _TEST_HOSTS:
+        return True
+    for url in (settings.public_url, settings.public_url_address):
+        own = (urlsplit(url or "").hostname or "").lower().rstrip(".")
+        if own and name == own:
+            return True
+    return False
+
+
+class _HostCheck:
+    """A request naming a host the app does not answer to gets one plain 400."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] in ("http", "websocket"):
+            host = ""
+            for k, v in scope.get("headers") or ():
+                if k == b"host":
+                    host = v.decode("latin-1")
+                    break
+            if not host_allowed(host):
+                if scope["type"] == "http":
+                    refuse = PlainTextResponse("Unknown host", status_code=400,
+                                               headers={"Cache-Control": "no-store"})  # fmt: skip
+                    await refuse(scope, receive, send)
+                else:
+                    await send({"type": "websocket.close", "code": 1008})
+                return
+        await self.app(scope, receive, send)
+
+
+# Every answer, unless the route set its own: never framed by another site
+# (clickjacking), no content sniffing, no full address sent to other sites.
+_SECURITY_HEADERS = (
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"SAMEORIGIN"),
+    (b"content-security-policy", b"frame-ancestors 'self'"),
+    (b"referrer-policy", b"same-origin"),
+)
+
+
+class _SecurityHeaders:
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                have = {k.lower() for k, _ in headers}
+                headers += [(k, v) for k, v in _SECURITY_HEADERS if k not in have]
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="second-self", lifespan=lifespan)
     reach.apply()
+    # added last = outermost: reach, then the host, then the headers on every answer
+    app.add_middleware(_SecurityHeaders)
+    app.add_middleware(_HostCheck)
     app.add_middleware(_Reach)
 
     @app.exception_handler(RequestValidationError)

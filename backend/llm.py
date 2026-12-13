@@ -193,10 +193,13 @@ class OpenAICompatProvider:
             from openai import OpenAI  # noqa: PLC0415 — keep import cost off the fake path
 
             # Local endpoints often need no key; the SDK insists on a non-empty one.
+            # Redirects are never followed: the endpoint was checked (``check_base_url``),
+            # where it points next was not, and the key would go along.
             self._client = OpenAI(
                 api_key=self.api_key or "unused",
                 base_url=self.base_url or None,
                 timeout=self.timeout,
+                http_client=no_redirects_client(),
             )
         return self._client
 
@@ -564,6 +567,24 @@ def check_base_url(url: str) -> str:
     return url
 
 
+def no_redirects_client(**kwargs: Any):
+    """The HTTP client every model endpoint is called with: a redirect is an
+    answer, never followed (the SDK's own client follows them)."""
+    import httpx  # noqa: PLC0415
+
+    return httpx.Client(follow_redirects=False, **kwargs)
+
+
+def _checked(app: str, url: str) -> None:
+    """A tenant's own endpoint, checked again at use (its name may point
+    somewhere else now, or the operator's flag may have changed since it was
+    saved)."""
+    try:
+        check_base_url(url)
+    except ValueError as e:
+        raise LLMError(f"{app!r}: {e}") from e
+
+
 def _same_endpoint(a: str | None, b: str | None) -> bool:
     return (a or "").strip().rstrip("/").lower() == (b or "").strip().rstrip("/").lower()
 
@@ -636,11 +657,7 @@ def get_llm(app: str, conn=None) -> Provider:
     if settings.app_env == "test":
         return FakeProvider(app, model=model, prices=cfg["prices"])
     if own is not None:
-        # Checked again at use: the operator's flag may have changed since it was saved.
-        try:
-            check_base_url(own[1])
-        except ValueError as e:
-            raise LLMError(f"{app!r}: {e}") from e
+        _checked(app, own[1])
         # A key only ever goes to the endpoint it was given for.
         key = ""
         if _same_endpoint(own[1], cfg["base_url"]) and conn is not None:
@@ -665,6 +682,7 @@ def get_llm(app: str, conn=None) -> Provider:
     ):
         # A model server on this machine takes no key (the "Local server" way
         # in): nothing is sent, least of all the operator's env key.
+        _checked(app, cfg["base_url"])
         return OpenAICompatProvider(
             app, model=model, base_url=cfg["base_url"], api_key="", prices=cfg["prices"]
         )
@@ -676,6 +694,8 @@ def get_llm(app: str, conn=None) -> Provider:
                 "key is only used with the server's endpoint)"
             )
         key = settings.llm_api_key
+    if not _same_endpoint(cfg["base_url"], settings.llm_base_url):
+        _checked(app, cfg["base_url"])  # a tenant's own endpoint; the operator's is trusted
     return OpenAICompatProvider(
         app, model=model, base_url=cfg["base_url"], api_key=key, prices=cfg["prices"]
     )

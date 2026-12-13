@@ -1,4 +1,4 @@
-"""Outbound URL guard shared by ``research.fetch`` and tenant LLM endpoints.
+"""Outbound URL guard shared by ``research.fetch``, tenant LLM endpoints and git sources.
 
 A URL passes when it is http(s), carries no credentials, and every DNS answer
 for its host is a public address (private, loopback, link-local, multicast,
@@ -61,8 +61,13 @@ def check_url(url: str, *, allow_private: bool = False, exempt_hosts: tuple[str,
         port = parts.port
     except ValueError as e:
         raise BlockedURL("URL has an invalid port") from e
+    check_host(host, port or 443, allow_private=allow_private)
+
+
+def check_host(host: str, port: int, *, allow_private: bool = False) -> None:
+    """Raise BlockedURL unless every address ``host`` resolves to is allowed."""
     try:
-        infos = socket.getaddrinfo(host, port or 443, proto=socket.IPPROTO_TCP)
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror as e:
         raise BlockedURL(f"cannot resolve host {host!r}") from e
     addrs = {ipaddress.ip_address(i[4][0].split("%")[0]) for i in infos}

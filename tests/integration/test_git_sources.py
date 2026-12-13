@@ -333,3 +333,68 @@ def test_setup_reads_a_pulled_repository_like_dropped_files(two_tenants, repo):
     with db.tenant_conn(b) as conn:  # another workspace reads none of it
         assert onboarding._source_files(conn, [link["id"]]) == []
 
+
+
+# --- what a server's git may reach, and with whose sign-in ------------------------------------
+
+
+def test_a_server_never_pulls_from_its_own_network(monkeypatch):
+    """On a server a workspace's repository address must not reach the server's
+    own machine, its private network or a cloud's metadata address; git is
+    never started for one."""
+    ran: list = []
+    monkeypatch.setattr(git_sources, "_run", lambda cmd, **k: ran.append(cmd) or "")
+    monkeypatch.setattr(settings, "app_env", "prod")
+    for raw in ("https://10.0.0.5/team/x.git", "ssh://git@127.0.0.1/x.git", "git@[0:0:0:0:0:0:0:1]:x.git",
+                "https://169.254.169.254/latest", "https://[fd00:ec2:0:0:0:0:0:254]/x"):  # fmt: skip
+        addr = git_sources.parse_address(raw)
+        with pytest.raises(git_sources.PullFailed) as e:
+            git_sources.remote_head(addr)
+        assert e.value.said == git_sources.NOT_OPENED, raw
+        with pytest.raises(git_sources.PullFailed):
+            git_sources.fetch(addr, Path("/nonexistent/clone"))
+    # a public name that resolves inside the network is refused the same way
+    monkeypatch.setattr("backend.netguard.socket.getaddrinfo",
+                        lambda *a, **k: [(2, 1, 6, "", ("192.168.1.4", 443))])  # fmt: skip
+    with pytest.raises(git_sources.PullFailed) as e:
+        git_sources.remote_head(git_sources.parse_address("git@git.example.test:team/x.git"))
+    assert e.value.said == git_sources.NOT_OPENED and ran == []
+    # a public address is pulled
+    monkeypatch.setattr("backend.netguard.socket.getaddrinfo",
+                        lambda *a, **k: [(2, 1, 6, "", ("140.82.112.3", 443))])  # fmt: skip
+    with pytest.raises(git_sources.PullFailed):  # the stub answers no HEAD
+        git_sources.remote_head(git_sources.parse_address("https://git.example.test/team/x.git"))
+    assert len(ran) == 1 and "http.followRedirects=false" in ran[0]
+
+
+def test_on_its_own_computer_the_local_network_is_fine(monkeypatch):
+    ran: list = []
+    monkeypatch.setattr(git_sources, "_run", lambda cmd, **k: ran.append(cmd) or "")
+    with pytest.raises(git_sources.PullFailed):  # the stub answers no HEAD
+        git_sources.remote_head(git_sources.parse_address("https://192.168.1.4/team/x.git"))
+    assert len(ran) == 1 and "http.followRedirects=false" not in ran[0]
+    with pytest.raises(git_sources.PullFailed) as e:  # metadata: never
+        git_sources.remote_head(git_sources.parse_address("https://169.254.169.254/x"))
+    assert e.value.said == git_sources.NOT_OPENED and len(ran) == 1
+
+
+def test_a_servers_git_uses_none_of_the_operators_sign_ins(tmp_path, monkeypatch):
+    """The operator's stored git sign-in (a credential helper in their home)
+    and ssh agent are this computer's; on a server they never reach a
+    workspace's pull. On a person's own computer they do (that is how a
+    private repository works there)."""
+    home = tmp_path / "operator"
+    home.mkdir()
+    (home / ".gitconfig").write_text("[credential]\n\thelper = store\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("SSH_AUTH_SOCK", str(tmp_path / "agent.sock"))
+    addr = Address.local_repository(tmp_path)
+    ask = git_sources._git(addr, "config", "--get", "credential.helper")
+    assert git_sources._run(ask, key=None, timeout=30).strip() == "store"  # own computer
+    monkeypatch.setattr(settings, "app_env", "prod")
+    with pytest.raises(git_sources.PullFailed):  # not set: git exits 1
+        git_sources._run(ask, key=None, timeout=30)
+    env = git_sources._env()
+    assert "SSH_AUTH_SOCK" not in env and env["HOME"] != str(home)
+    assert not any(Path(env["HOME"]).iterdir())
+    assert "IdentityAgent=none" in env["GIT_SSH_COMMAND"] and "-F /dev/null" in env["GIT_SSH_COMMAND"]
