@@ -8,8 +8,9 @@
 data
 workspace
 test-results
-web/node_modules
+**/node_modules
 web/dist
+desktop/src-tauri/target
 .env
 tests
 docs
