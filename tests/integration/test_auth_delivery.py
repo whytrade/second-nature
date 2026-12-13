@@ -164,3 +164,63 @@ def test_off_by_default(two_tenants, monkeypatch):
     called = []
     monkeypatch.setattr(auth_delivery, "via_channel", lambda e, link: called.append(e) or True)
     assert auth_delivery.deliver(two_tenants[0].email, "http://x/l") == ["log"] and called == []
+
+
+# --- how many, and off the request ---------------------------------------------------------
+
+
+def test_sign_in_links_are_limited_per_email_and_per_address(anon, two_tenants, capsys):
+    """Unlimited asks would let anyone fill a person's inbox (and the mail
+    server's queue) from one place."""
+    a, b = two_tenants
+    for _ in range(5):
+        assert anon.post("/api/auth/magic-link", json={"email": a.email}).status_code == 200
+    r = anon.post("/api/auth/magic-link", json={"email": a.email})
+    assert r.status_code == 429 and r.headers["retry-after"]
+    assert anon.post("/api/auth/magic-link", json={"email": b.email}).status_code == 200
+    # the same answer for an address with no account: nothing is disclosed
+    for _ in range(5):
+        assert anon.post("/api/auth/magic-link", json={"email": "ghost@x.test"}).status_code == 200
+    assert anon.post("/api/auth/magic-link", json={"email": "ghost@x.test"}).status_code == 429
+    capsys.readouterr()
+    # one address asking for many emails
+    there = TestClient(app, headers={"X-Forwarded-For": "203.0.113.9"})
+    for i in range(20):
+        assert there.post("/api/auth/magic-link", json={"email": f"p{i}@x.test"}).status_code == 200
+    assert there.post("/api/auth/magic-link", json={"email": "p99@x.test"}).status_code == 429
+    elsewhere = TestClient(app, headers={"X-Forwarded-For": "203.0.113.10"})
+    assert elsewhere.post("/api/auth/magic-link", json={"email": "p99@x.test"}).status_code == 200
+    assert len(re.findall(r"\[magic-link\]", capsys.readouterr().out)) == 21
+
+
+def test_signup_links_count_too(db_ready, monkeypatch, capsys):
+    monkeypatch.setattr(settings, "app_env", "prod")
+    anon = TestClient(app, base_url="https://testserver")
+    body = {"name": "Ada", "email": "ada@example.com"}
+    for _ in range(5):
+        assert anon.post("/api/auth/signup", json=body).json() == {"sent": True}
+    assert anon.post("/api/auth/signup", json=body).status_code == 429
+    capsys.readouterr()
+
+
+def test_a_slow_mail_server_holds_up_no_request(anon, two_tenants, monkeypatch):
+    """The link goes to one sender thread: the answer comes at once while the
+    mail server takes its time, and the link still goes out."""
+    import time
+
+    monkeypatch.setattr(auth_delivery, "INLINE", False, raising=False)
+    sent, release = [], threading.Event()
+
+    def slow(email_, link):
+        release.wait(10)
+        sent.append(email_)
+        return ["smtp"]
+
+    monkeypatch.setattr(auth_delivery, "deliver", slow)
+    a, _ = two_tenants
+    t0 = time.monotonic()
+    for _ in range(3):
+        assert anon.post("/api/auth/magic-link", json={"email": a.email}).json() == {"sent": True}
+    assert time.monotonic() - t0 < 5 and sent == []
+    release.set()
+    assert auth_delivery.wait_sent(10) and sent == [a.email] * 3

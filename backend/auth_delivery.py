@@ -10,6 +10,11 @@ Callers always answer the same thing whatever happens here (no disclosure of
 whether the email has an account); a delivery failure is logged without the
 link. The channel adapter only ever sends to chats/handles the operator mapped
 to that exact email.
+
+A request hands the link to ``send_later``: one sender thread delivers links in
+order, off the request, so a slow or unreachable mail server holds up no
+request (and cannot take every request thread). At most ``QUEUE_MAX`` wait; past
+that a link is dropped and logged (without the link).
 """
 
 from __future__ import annotations
@@ -17,8 +22,10 @@ from __future__ import annotations
 import html
 import logging
 import os
+import queue
 import smtplib
 import ssl
+import threading
 from email.message import EmailMessage
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -160,3 +167,56 @@ def deliver(email: str, link: str) -> list[str]:
         except Exception as e:  # noqa: BLE001
             log.warning("magic link via channel failed: %s", e)
     return used
+
+
+# --- off the request ----------------------------------------------------------------------
+
+QUEUE_MAX = 200
+# Tests deliver inside the request, so a test reads the link off the log at once
+# (tests/integration/conftest.py ``_mail_inline``; ``test_auth_delivery`` turns it off).
+INLINE = False
+_queue: queue.Queue[tuple[str, str]] = queue.Queue(maxsize=QUEUE_MAX)
+_sender: threading.Thread | None = None
+_sender_lock = threading.Lock()
+
+
+def _send_forever() -> None:
+    while True:
+        email, link = _queue.get()
+        try:
+            deliver(email, link)
+        except Exception:  # noqa: BLE001 — deliver never raises; the sender never stops
+            log.exception("sign-in link delivery failed")
+        finally:
+            _queue.task_done()
+
+
+def send_later(email: str, link: str) -> bool:
+    """Queue a sign-in link for the sender thread; False when it was dropped
+    (the queue is full). Never raises, never waits on a mail server."""
+    global _sender
+    if INLINE:
+        deliver(email, link)
+        return True
+    with _sender_lock:
+        if _sender is None or not _sender.is_alive():
+            _sender = threading.Thread(target=_send_forever, name="sign-in-mail", daemon=True)
+            _sender.start()
+    try:
+        _queue.put_nowait((email, link))
+    except queue.Full:
+        log.warning("sign-in link not sent: %d already waiting to be sent", QUEUE_MAX)
+        return False
+    return True
+
+
+def wait_sent(timeout: float = 10.0) -> bool:
+    """Wait until every queued link has been handed on (tests, shutdown)."""
+    done = threading.Event()
+
+    def join() -> None:
+        _queue.join()
+        done.set()
+
+    threading.Thread(target=join, daemon=True).start()
+    return done.wait(timeout)

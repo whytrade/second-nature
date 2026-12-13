@@ -44,6 +44,7 @@ from pathlib import Path
 from urllib.parse import unquote
 from uuid import UUID, uuid4
 
+import anyio
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
@@ -278,7 +279,8 @@ async def put_file(request: Request, session: Session = Depends(link_session)) -
     digest, n = hashlib.sha256(), 0
     try:
         with store.temp_path() as tmp:
-            with open(tmp, "wb") as out:
+            # disk work in a worker thread, never on the event loop (anyio's file)
+            async with await anyio.open_file(tmp, "wb") as out:
                 async for chunk in request.stream():
                     n += len(chunk)
                     if n > max_file:
@@ -286,10 +288,10 @@ async def put_file(request: Request, session: Session = Depends(link_session)) -
                             status_code=413, detail=f"{rel} is over {settings.upload_max_file_mb} MB"
                         )
                     digest.update(chunk)
-                    out.write(chunk)
+                    await out.write(chunk)
             if digest.hexdigest() != want:
                 raise HTTPException(status_code=409, detail=f"{rel} changed while it was sent")
-            store.put_path(f"{storage.STAGING}/{sid}", tmp)
+            await run_in_threadpool(store.put_path, f"{storage.STAGING}/{sid}", tmp)
         try:
             return await run_in_threadpool(folder_links.receive, session, sid, rel,
                                            _modified(request.headers.get("x-modified")))  # fmt: skip

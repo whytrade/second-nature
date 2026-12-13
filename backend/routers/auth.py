@@ -13,6 +13,9 @@ import html
 import logging
 import re
 import secrets
+import threading
+import time
+from collections import deque
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -92,8 +95,47 @@ def _login(response: Response, user: dict) -> dict:
 
 
 def _send_link(email: str, link: str) -> None:
-    # log (default) | SMTP | the person's linked chat — see backend/auth_delivery.py
-    auth_delivery.deliver(auth.normalize_email(email), link)
+    # log (default) | SMTP | the person's linked chat — see backend/auth_delivery.py;
+    # sent off the request, by one sender thread
+    auth_delivery.send_later(auth.normalize_email(email), link)
+
+
+class LinkLimits:
+    """Sign-in links asked for, in a sliding window, per address and per email:
+    past either limit no link is made or sent until old asks age out. Keeps a
+    stranger from filling someone's inbox, or the mail server's queue, from one
+    place. In memory, per API process (one process serves the app)."""
+
+    def __init__(self, *, window_s: float = 900, per_address: int = 20, per_email: int = 5):
+        self.window_s, self.per_address, self.per_email = window_s, per_address, per_email
+        self._lock = threading.Lock()
+        self._asks: deque[tuple[float, str, str]] = deque()
+
+    def allow(self, address: str, email: str) -> bool:
+        """Count this ask when it is within both limits; False otherwise."""
+        now = time.monotonic()
+        with self._lock:
+            while self._asks and self._asks[0][0] <= now - self.window_s:
+                self._asks.popleft()
+            if sum(1 for _, a, _ in self._asks if a == address) >= self.per_address:
+                return False
+            if sum(1 for _, _, e in self._asks if e == email) >= self.per_email:
+                return False
+            self._asks.append((now, address, email))
+            return True
+
+    def clear(self) -> None:
+        with self._lock:
+            self._asks.clear()
+
+
+link_limits = LinkLimits()
+
+
+def _may_send_link(request: Request, email: str) -> None:
+    if not link_limits.allow(auth.request_address(request), auth.normalize_email(email)):
+        raise HTTPException(status_code=429, detail="Too many sign-in links. Wait a few minutes.",
+                            headers={"Retry-After": "300"})  # fmt: skip
 
 
 LOCAL_DOMAIN = auth.LOCAL_DOMAIN  # reserved TLD: never deliverable, never someone's address
@@ -196,6 +238,7 @@ def signup(body: SignupIn, request: Request, response: Response) -> dict:
         # the link is consumed. Same answer whether or not the email has an
         # account (no disclosure, no pre-claiming someone else's address).
         signup_payload = {"name": body.name.strip(), "org_name": body.org_name}
+        _may_send_link(request, body.email)
         _send_link(body.email, auth.create_magic_link(body.email, signup=signup_payload))
         return {"sent": True}
     # dev/test, on this machine: instant, idempotent per email.
@@ -216,8 +259,9 @@ def dev_login(body: EmailIn, request: Request, response: Response) -> dict:
 
 
 @router.post("/magic-link")
-def magic_link(body: EmailIn) -> dict:
+def magic_link(body: EmailIn, request: Request) -> dict:
     # Always {sent:true}: whether the email has an account is not disclosed.
+    _may_send_link(request, body.email)
     _send_link(body.email, auth.create_magic_link(body.email))
     return {"sent": True}
 
@@ -428,6 +472,7 @@ def join(token: str, body: JoinIn, request: Request) -> Response:
             if not settings.is_dev or not auth.is_this_machine(request):
                 # Same answer whether or not the address has an account.
                 pending = {"link": auth.join_link_hash(token), "name": name}
+                _may_send_link(request, email)
                 _send_link(email, auth.create_magic_link(email, join=pending))
                 return JSONResponse({"sent": True}, headers=_NO_STORE)
     try:

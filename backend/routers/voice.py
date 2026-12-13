@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
@@ -57,6 +58,21 @@ def _endpoint() -> str:
     return f"{base}/audio/transcriptions"
 
 
+def _post(data: bytes, filename: str, ctype: str) -> httpx.Response:
+    url = _endpoint()
+    headers = {"Authorization": f"Bearer {settings.stt_api_key}"} if settings.stt_api_key else {}
+    fields = {"response_format": "json"}
+    if settings.stt_model:
+        fields["model"] = settings.stt_model
+    try:
+        with httpx.Client(transport=transport, timeout=settings.stt_timeout_s,
+                          follow_redirects=False) as client:  # fmt: skip
+            return client.post(url, headers=headers, data=fields,
+                               files={"file": (filename, data, ctype)})  # fmt: skip
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"speech endpoint unreachable: {type(e).__name__}") from e
+
+
 @router.get("/config")
 def config(session: Session = Depends(current_session)) -> dict:
     return {"server_stt": bool(settings.stt_base_url.strip()), "test_hooks": settings.app_env == "test"}
@@ -86,18 +102,9 @@ async def transcribe(request: Request, session: Session = Depends(current_sessio
         raise HTTPException(status_code=413, detail=f"audio over {settings.stt_max_mb} MB")
     if not data:
         return {"text": ""}
-    url = _endpoint()
-    headers = {"Authorization": f"Bearer {settings.stt_api_key}"} if settings.stt_api_key else {}
-    fields = {"response_format": "json"}
-    if settings.stt_model:
-        fields["model"] = settings.stt_model
     try:
-        with httpx.Client(transport=transport, timeout=settings.stt_timeout_s,
-                          follow_redirects=False) as client:  # fmt: skip
-            r = client.post(url, headers=headers, data=fields,
-                            files={"file": (audio.filename or "speech.webm", data, ctype)})  # fmt: skip
-    except httpx.HTTPError as e:
-        raise HTTPException(status_code=502, detail=f"speech endpoint unreachable: {type(e).__name__}") from e
+        # a name lookup and a call that may take STT_TIMEOUT_S: off the event loop
+        r = await run_in_threadpool(_post, data, audio.filename or "speech.webm", ctype)
     finally:
         del data  # never kept past the request
     if r.status_code >= 400:

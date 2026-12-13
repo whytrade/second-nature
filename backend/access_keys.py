@@ -46,6 +46,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, Literal
 from uuid import UUID
 
@@ -59,6 +60,7 @@ from .session import Role, Session
 Scope = Literal["read", "read_write"]
 SCOPES: tuple[str, ...] = ("read", "read_write")
 KEY_PREFIX = "snk_"
+USED_RESOLUTION = timedelta(minutes=1)  # how fresh "last used" is kept
 MAX_KEYS_PER_USER = 20
 # Write tools that ARE a person's decision (see the module docstring).
 PERSON_ONLY_PREFIXES: tuple[str, ...] = (
@@ -208,15 +210,21 @@ def resolve(secret: str) -> tuple[Session, Key] | None:
         row = db.query_one(
             conn,
             """
-            UPDATE access_keys k SET last_used_at = now()
-            FROM users u
+            SELECT k.id, k.name, k.scope, k.key_hash, k.last_used_at, u.id AS user_id,
+                   u.tenant_id, u.role, u.name AS user_name, u.email
+            FROM access_keys k JOIN users u ON u.id = k.created_by AND u.tenant_id = k.tenant_id
             WHERE k.key_hash = %s AND k.revoked_at IS NULL
-              AND u.id = k.created_by AND u.tenant_id = k.tenant_id
-            RETURNING k.id, k.name, k.scope, k.key_hash, u.id AS user_id, u.tenant_id,
-                      u.role, u.name AS user_name, u.email
             """,
             (digest,),
         )
+        if row is not None and hmac.compare_digest(row["key_hash"], digest):
+            # "last used" to the minute: one write a minute per key, not one per call
+            db.execute(
+                conn,
+                "UPDATE access_keys SET last_used_at = now() WHERE id = %s "
+                "AND (last_used_at IS NULL OR last_used_at < now() - %s)",
+                (row["id"], USED_RESOLUTION),
+            )
     # The index lookup found the row; the comparison itself is constant-time.
     if row is None or not hmac.compare_digest(row["key_hash"], digest):
         return None

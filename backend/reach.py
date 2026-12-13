@@ -30,6 +30,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -109,15 +110,27 @@ _LOCAL = tuple(
 )  # fmt: skip
 
 
+_V6_SECONDS = 60.0  # how long the answer below is kept (it is asked on every IPv6 request)
+_v6: tuple[float, ipaddress.IPv6Address | None] | None = None
+
+
 def _own_v6() -> ipaddress.IPv6Address | None:
-    """This computer's own global IPv6 address, if it has one (no packet is sent)."""
+    """This computer's own global IPv6 address, if it has one (no packet is sent).
+    Looked up at most once a minute."""
+    global _v6
+    now = time.monotonic()
+    kept = _v6
+    if kept is not None and now - kept[0] < _V6_SECONDS:
+        return kept[1]
     try:
         with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as s:
             s.connect(("2001:db8::1", 9))
             ip = ipaddress.ip_address(s.getsockname()[0].split("%")[0])
     except OSError:
-        return None
-    return ip if isinstance(ip, ipaddress.IPv6Address) and ip.is_global else None
+        ip = None
+    own = ip if isinstance(ip, ipaddress.IPv6Address) and ip.is_global else None
+    _v6 = (now, own)
+    return own
 
 
 def on_this_network(host: str) -> bool:

@@ -44,7 +44,7 @@ target-version = "py311"
 extend-exclude = ["web", ".pgdata", "data", "workspace"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
 ignore = ["E501", "B008"]
 
 [tool.ruff.lint.isort]

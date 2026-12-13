@@ -39,3 +39,16 @@ def _home_is_a_temp_folder(monkeypatch, tmp_path_factory):
 
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setattr(onboarding, "history_home", lambda: home)
+
+
+@pytest.fixture(autouse=True)
+def _mail_inline(monkeypatch):
+    """Sign-in links are delivered inside the request here (the app hands them
+    to a sender thread), and every test starts with no links asked for."""
+    from backend import auth_delivery
+    from backend.routers import auth as auth_router
+
+    monkeypatch.setattr(auth_delivery, "INLINE", True)
+    auth_router.link_limits.clear()
+    yield
+    auth_router.link_limits.clear()

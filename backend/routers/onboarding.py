@@ -265,13 +265,17 @@ def post_history(
 async def export_bytes(request: Request) -> bytes:
     """A chat export's bytes from a multipart ``file``, in memory, within
     ``EXPORT_MAX_BYTES`` (shared with Files, which takes one after setup)."""
+    from starlette.formparsers import MultiPartException  # noqa: PLC0415
+
+    from .. import forms  # noqa: PLC0415
+
+    too_large = HTTPException(status_code=413, detail="that export is too large to read here")
     try:
-        declared = int(request.headers.get("content-length") or 0)
-    except ValueError:
-        declared = 0
-    if declared > EXPORT_MAX_BYTES:
-        raise HTTPException(status_code=413, detail="that export is too large to read here")
-    form = await request.form(max_files=1, max_fields=4)
+        # the bytes are counted as they come (a chunked body declares no length)
+        form = await forms.multipart(request, EXPORT_MAX_BYTES + 64 * 1024, too_large,
+                                     max_files=1, max_fields=4)  # fmt: skip
+    except MultiPartException as e:
+        raise HTTPException(status_code=400, detail=e.message) from None
     try:
         part = form.get("file")
         if not isinstance(part, UploadFile):
@@ -290,7 +294,10 @@ async def post_history_export(
 ) -> dict:
     """A chat export the person picked (multipart ``file``): read in memory,
     summarised, and the bytes dropped — the export itself is never stored."""
-    return _read_history(session, export=await export_bytes(request))
+    from starlette.concurrency import run_in_threadpool  # noqa: PLC0415
+
+    data = await export_bytes(request)
+    return await run_in_threadpool(_read_history, session, export=data)
 
 
 SESSIONS_MAX_BYTES = 64 * 1024 * 1024
@@ -355,8 +362,8 @@ async def post_history_sessions(
     from starlette.concurrency import run_in_threadpool  # noqa: PLC0415
 
     files = await session_uploads(request)
-    return await run_in_threadpool(_read_history, session, uploaded=files,
-                                   **sessions_sender(request, session))  # fmt: skip
+    sender = await run_in_threadpool(sessions_sender, request, session)  # reads the database
+    return await run_in_threadpool(_read_history, session, uploaded=files, **sender)
 
 
 @router.post("/people")

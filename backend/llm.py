@@ -688,6 +688,9 @@ _USAGE_SQL = """
 """
 
 
+USAGE_CONN_WAIT = 2.0  # seconds record_usage waits for its own connection
+
+
 def record_usage(conn, app: str, result: LLMResult, run_id=None) -> int:
     """Write one ``llm_calls`` row (append-only) and return its cost_micros.
     A plan CLI's call is ``billing='plan'`` at cost 0: the plan, not the
@@ -697,8 +700,11 @@ def record_usage(conn, app: str, result: LLMResult, run_id=None) -> int:
     on its own (tenant-scoped) connection — a run that fails afterwards rolls
     back its work, not its bill; the worker then rolls the row onto the run.
     Falls back to the caller's transaction when the row references a run that
-    transaction has not committed yet."""
+    transaction has not committed yet, and when no second connection is free
+    within ``USAGE_CONN_WAIT`` (every connection may be held by a caller doing
+    just this: waiting for one would hold them all until the pool gave up)."""
     import psycopg  # noqa: PLC0415
+    from psycopg_pool import PoolTimeout  # noqa: PLC0415
 
     from . import db  # noqa: PLC0415
     from .session import Session  # noqa: PLC0415
@@ -716,8 +722,8 @@ def record_usage(conn, app: str, result: LLMResult, run_id=None) -> int:
         "plan" if plan else "api",
     )
     try:
-        with db.tenant_conn(Session.system(conn.tenant_id)) as own:
+        with db.tenant_conn(Session.system(conn.tenant_id), timeout=USAGE_CONN_WAIT) as own:
             db.execute(own, _USAGE_SQL, params)
-    except psycopg.errors.ForeignKeyViolation:
+    except (psycopg.errors.ForeignKeyViolation, PoolTimeout):
         db.execute(conn, _USAGE_SQL, params)
     return params[5]

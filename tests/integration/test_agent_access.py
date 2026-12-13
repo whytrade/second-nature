@@ -144,6 +144,31 @@ def test_last_used_is_recorded(two_tenants):
     assert k["last_used_at"] is not None
 
 
+def test_last_used_is_written_at_most_once_a_minute(two_tenants):
+    """Every agent call used to rewrite the key's row; now "last used" is kept
+    to the minute and calls in between only read."""
+    a, _ = two_tenants
+    key, secret = _key(a)
+
+    def stamp():
+        with db.admin_conn() as conn:
+            return db.query_one(conn, "SELECT last_used_at, xmin::text AS v FROM access_keys "
+                                      "WHERE id = %s", (key["id"],))  # fmt: skip
+
+    assert access_keys.resolve(secret) is not None
+    first = stamp()
+    assert first["last_used_at"] is not None
+    for _ in range(3):
+        assert access_keys.resolve(secret) is not None
+    assert stamp() == first  # not written again
+    with db.admin_conn() as conn:  # a minute later
+        db.execute(conn, "UPDATE access_keys SET last_used_at = now() - interval '2 minutes' "
+                         "WHERE id = %s", (key["id"],))  # fmt: skip
+    old = stamp()["last_used_at"]
+    assert access_keys.resolve(secret) is not None
+    assert stamp()["last_used_at"] > old
+
+
 def test_revoked_key_is_refused(two_tenants):
     a, _ = two_tenants
     key, secret = _key(a, "read_write")

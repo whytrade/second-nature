@@ -51,9 +51,9 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
-from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.formparsers import MultiPartException
 
-from .. import db, onboarding, tools
+from .. import db, forms, onboarding, tools
 from ..auth import current_session
 from ..config import settings
 from ..intake_ai import ignore, unzip
@@ -117,104 +117,110 @@ def limits(session: Session = Depends(current_session)) -> dict:
 
 @router.post("/upload")
 async def upload(request: Request, session: Session = Depends(current_session)) -> dict:
-    max_total = settings.upload_max_total_mb * MB
-    max_file = settings.upload_max_file_mb * MB
-    try:
-        declared = int(request.headers.get("content-length") or 0)
-    except ValueError:
-        declared = 0
-    if declared > max_total + FORM_OVERHEAD:
-        raise HTTPException(
-            status_code=413, detail=f"drop is over {settings.upload_max_total_mb} MB"
-        )
-    if not (request.headers.get("content-type") or "").startswith("multipart/form-data"):
-        raise HTTPException(status_code=415, detail="expected multipart/form-data")
-    try:
-        form = await request.form(
-            max_files=settings.upload_max_files, max_fields=3 * settings.upload_max_files + 8
-        )
-    except StarletteHTTPException as e:  # the form parser's own words name its internals
-        raise HTTPException(
-            status_code=413, detail=f"more than {settings.upload_max_files} files in one drop"
-        ) from e
-    try:
-        parts = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
-        paths = [p for p in form.getlist("paths") if isinstance(p, str)]
-        # each file's own last-changed time (ms since 1970, as the browser reads it)
-        modified = [m for m in form.getlist("modified") if isinstance(m, str)]
-        batch = form.get("batch")
-        if not parts:
-            raise HTTPException(status_code=422, detail="no files")
-        if len(parts) > settings.upload_max_files:
-            raise HTTPException(
-                status_code=413, detail=f"more than {settings.upload_max_files} files in one drop"
-            )
-        if batch is not None and not (
-            isinstance(batch, str) and re.fullmatch(r"[0-9a-f]{12,32}", batch)
-        ):
-            raise HTTPException(status_code=422, detail="unknown batch id")
-        batch = batch or uuid4().hex[:16]
-
-        rels = []
-        for i, part in enumerate(parts):
-            raw = paths[i] if i < len(paths) and paths[i] else (part.filename or "")
-            try:
-                rels.append(intake.clean_relative_path(raw))
-            except PathRejected as e:
-                raise HTTPException(status_code=400, detail=str(e)) from None
-        _, build = ignore.prune(rels)  # build output beside a project file, by path alone
-        out_by_path = set(build)
-        items, skipped, staged, total, zips, left_out = [], [], [], 0, [], 0
-        try:
-            for i, part in enumerate(parts):
-                rel = rels[i]
-                if intake.skipped(rel) or rel in out_by_path:
-                    skipped.append(rel)
-                    continue
-                if unzip.unpacks(rel):  # its files come in after the rest, in what is left
-                    zips.append((part, rel))
-                    continue
-                try:
-                    sid, n = intake.stage(
-                        session.tenant_id, part.file, max_bytes=min(max_file, max_total - total)
-                    )
-                except intake.TooLarge:
-                    if max_total - total < max_file:
-                        detail = f"drop is over {settings.upload_max_total_mb} MB"
-                    else:
-                        detail = f"{rel} is over {settings.upload_max_file_mb} MB"
-                    raise HTTPException(status_code=413, detail=detail) from None
-                staged.append(sid)
-                total += n
-                item = {"staged": sid, "relative_path": rel}
-                when = _modified(modified[i] if i < len(modified) else "")
-                if when is not None:
-                    item["modified_at"] = when
-                items.append(item)
-            if zips:
-                left_out = _unpack(session, zips, items, staged, total)
-            if not items:
-                raise HTTPException(status_code=422, detail="nothing to keep: every file was left out")
-            with db.tenant_conn(session) as conn:
-                try:
-                    out = tools.call(
-                        "files.intake", {"batch": batch, "items": items}, conn=conn, session=session
-                    )
-                except tools.ToolError as e:
-                    if isinstance(e.original, (PathRejected, FileNotFoundError)):
-                        raise HTTPException(status_code=400, detail=str(e.original)) from None
-                    raise
-        finally:
-            intake.discard(session.tenant_id, staged)  # moved ones are already gone
-    finally:
-        await form.close()
-    # committed: what came in is read behind, wherever it was dropped (onboarding.take_uploads)
     from starlette.concurrency import run_in_threadpool  # noqa: PLC0415
 
     from .onboarding import run_behind  # noqa: PLC0415
 
+    limit = settings.upload_max_total_mb * MB + FORM_OVERHEAD
+    over = HTTPException(status_code=413, detail=f"drop is over {settings.upload_max_total_mb} MB")
+    if forms.declared(request) > limit:
+        raise over
+    if not (request.headers.get("content-type") or "").startswith("multipart/form-data"):
+        raise HTTPException(status_code=415, detail="expected multipart/form-data")
+    try:
+        # the bytes are counted as they come (a chunked body declares no length)
+        form = await forms.multipart(
+            request, limit, over,
+            max_files=settings.upload_max_files, max_fields=3 * settings.upload_max_files + 8,
+        )  # fmt: skip
+    except MultiPartException as e:  # the form parser's own words name its internals
+        raise HTTPException(
+            status_code=413, detail=f"more than {settings.upload_max_files} files in one drop"
+        ) from e
+    try:
+        # staging, unzipping and filing are disk and database work: off the event loop
+        out, skipped, left_out = await run_in_threadpool(_keep_drop, session, form)
+    finally:
+        await form.close()
+    # committed: what came in is read behind, wherever it was dropped (onboarding.take_uploads)
     await run_in_threadpool(run_behind, session)
     return {**out.model_dump(mode="json"), "skipped": skipped, "left_out": left_out}
+
+
+def _keep_drop(session: Session, form) -> tuple:
+    """Stage each part of a parsed drop and file them (``files.intake``):
+    ``(out, skipped, left_out)``."""
+    max_total = settings.upload_max_total_mb * MB
+    max_file = settings.upload_max_file_mb * MB
+    parts = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
+    paths = [p for p in form.getlist("paths") if isinstance(p, str)]
+    # each file's own last-changed time (ms since 1970, as the browser reads it)
+    modified = [m for m in form.getlist("modified") if isinstance(m, str)]
+    batch = form.get("batch")
+    if not parts:
+        raise HTTPException(status_code=422, detail="no files")
+    if len(parts) > settings.upload_max_files:
+        raise HTTPException(
+            status_code=413, detail=f"more than {settings.upload_max_files} files in one drop"
+        )
+    if batch is not None and not (
+        isinstance(batch, str) and re.fullmatch(r"[0-9a-f]{12,32}", batch)
+    ):
+        raise HTTPException(status_code=422, detail="unknown batch id")
+    batch = batch or uuid4().hex[:16]
+
+    rels = []
+    for i, part in enumerate(parts):
+        raw = paths[i] if i < len(paths) and paths[i] else (part.filename or "")
+        try:
+            rels.append(intake.clean_relative_path(raw))
+        except PathRejected as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
+    _, build = ignore.prune(rels)  # build output beside a project file, by path alone
+    out_by_path = set(build)
+    items, skipped, staged, total, zips, left_out = [], [], [], 0, [], 0
+    try:
+        for i, part in enumerate(parts):
+            rel = rels[i]
+            if intake.skipped(rel) or rel in out_by_path:
+                skipped.append(rel)
+                continue
+            if unzip.unpacks(rel):  # its files come in after the rest, in what is left
+                zips.append((part, rel))
+                continue
+            try:
+                sid, n = intake.stage(
+                    session.tenant_id, part.file, max_bytes=min(max_file, max_total - total)
+                )
+            except intake.TooLarge:
+                if max_total - total < max_file:
+                    detail = f"drop is over {settings.upload_max_total_mb} MB"
+                else:
+                    detail = f"{rel} is over {settings.upload_max_file_mb} MB"
+                raise HTTPException(status_code=413, detail=detail) from None
+            staged.append(sid)
+            total += n
+            item = {"staged": sid, "relative_path": rel}
+            when = _modified(modified[i] if i < len(modified) else "")
+            if when is not None:
+                item["modified_at"] = when
+            items.append(item)
+        if zips:
+            left_out = _unpack(session, zips, items, staged, total)
+        if not items:
+            raise HTTPException(status_code=422, detail="nothing to keep: every file was left out")
+        with db.tenant_conn(session) as conn:
+            try:
+                out = tools.call(
+                    "files.intake", {"batch": batch, "items": items}, conn=conn, session=session
+                )
+            except tools.ToolError as e:
+                if isinstance(e.original, (PathRejected, FileNotFoundError)):
+                    raise HTTPException(status_code=400, detail=str(e.original)) from None
+                raise
+    finally:
+        intake.discard(session.tenant_id, staged)  # moved ones are already gone
+    return out, skipped, left_out
 
 
 def _unpack(session: Session, zips: list[tuple[UploadFile, str]], items: list[dict],
@@ -399,10 +405,13 @@ async def agent_sessions(
     from .onboarding import run_behind, session_uploads, sessions_sender  # noqa: PLC0415
 
     files = await session_uploads(request)
-    sender = sessions_sender(request, session)
+    sender = await run_in_threadpool(sessions_sender, request, session)  # reads the database
     if for_:
-        with db.tenant_conn(session) as conn:
-            named = onboarding.machine_of_key(conn, for_)
+        def named_of() -> str | None:
+            with db.tenant_conn(session) as conn:
+                return onboarding.machine_of_key(conn, for_)
+
+        named = await run_in_threadpool(named_of)
         if named:
             sender["named"] = named
 

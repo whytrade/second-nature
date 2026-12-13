@@ -105,7 +105,7 @@ class AdminConn:
 
 
 @contextmanager
-def tenant_conn(session: Session) -> Iterator[TenantConn]:
+def tenant_conn(session: Session, *, timeout: float | None = None) -> Iterator[TenantConn]:
     """Open a tenant-scoped, transactional connection.
 
     Two things happen inside the same transaction, in order:
@@ -119,9 +119,11 @@ def tenant_conn(session: Session) -> Iterator[TenantConn]:
        flows through psycopg's parameter binding; no UUID ever touches a SQL
        string. The GUC dies with the transaction too.
 
-    Never reuse the returned connection outside this block.
+    Never reuse the returned connection outside this block. ``timeout``: how
+    long to wait for a free connection (the pool's own, 30 s, when None) before
+    ``psycopg_pool.PoolTimeout``.
     """
-    with pool.connection() as raw:
+    with pool.connection(timeout=timeout) as raw:
         with raw.transaction():
             with raw.cursor() as cur:
                 cur.execute("SET LOCAL ROLE app_user")

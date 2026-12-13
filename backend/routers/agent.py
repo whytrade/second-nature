@@ -278,9 +278,12 @@ async def mcp(request: Request) -> Response:
     header = request.headers.get("authorization", "")
     if _too_big(request):
         return _rpc_error(None, -32600, "message too large", 413)
-    raw = await request.body()
-    if len(raw) > MAX_BODY:
-        return _rpc_error(None, -32600, "message too large", 413)
+    body = bytearray()
+    async for chunk in request.stream():  # counted as it comes: a chunked body declares no length
+        body += chunk
+        if len(body) > MAX_BODY:
+            return _rpc_error(None, -32600, "message too large", 413)
+    raw = bytes(body)
     bearer = header if header.lower().startswith("bearer ") else ""
     return await run_in_threadpool(_mcp_handle, bearer, raw)
 

@@ -172,3 +172,25 @@ def test_own_install_mode_is_name_only_without_dev_shortcuts():
     assert s.local_owner_allowed and not s.is_dev
     assert Settings(_env_file=None, app_env="local", local_owner=False).local_owner_allowed is False
     assert Settings(_env_file=None, app_env="prod", local_owner=True).local_owner_allowed is False
+
+
+def test_this_computers_ipv6_address_is_looked_up_once_a_minute(monkeypatch):
+    """``on_this_network`` runs for every IPv6 caller on This network; the
+    lookup of this computer's own address (a socket) is kept for a minute."""
+    import ipaddress
+
+    made = []
+    real = reach.socket.socket
+
+    def counting(*a, **k):
+        made.append(a)
+        return real(*a, **k)
+
+    monkeypatch.setattr(reach, "_v6", None, raising=False)
+    monkeypatch.setattr(reach.socket, "socket", counting)
+    for _ in range(50):
+        reach.on_this_network("2001:db8:1::5")
+    assert len(made) == 1
+    monkeypatch.setattr(reach, "_v6", (reach.time.monotonic() - 61, ipaddress.ip_address("2001:db8::1")))
+    reach.on_this_network("2001:db8:1::5")
+    assert len(made) == 2
