@@ -228,3 +228,47 @@ def test_artifact_download_refuses_escaping_path(client, two_tenants):
             (a.tenant_id,),
         )
     assert client.get(f"/api/artifacts/{row['id']}/download").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("page.html", "<script>fetch('/api/auth/me')</script>"),
+        ("logo.svg", "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"),
+    ],
+)
+def test_an_uploaded_page_is_never_opened_on_this_origin(client, two_tenants, name, content):
+    """An HTML or SVG file (anyone's upload) run in place would act as the
+    signed-in person: it is only ever saved, sandboxed, never sniffed."""
+    a, _ = two_tenants
+    with db.tenant_conn(a) as conn:
+        saved = tools.call("files.save", {"name": name, "content": content}, conn=conn, session=a)
+    url = f"/api/artifacts/{saved.artifact_id}/download"
+    for params in ({}, {"inline": 1}):
+        r = client.get(url, params=params)
+        assert r.status_code == 200
+        assert r.headers["content-disposition"].startswith("attachment"), (name, params)
+        assert r.headers["x-content-type-options"] == "nosniff"
+        assert r.headers["content-security-policy"] == "sandbox"
+
+
+def test_a_safe_file_still_opens_in_place_sandboxed(client, two_tenants):
+    a, _ = two_tenants
+    with db.tenant_conn(a) as conn:
+        saved = tools.call("files.save", {"name": "notes.txt", "content": "hello"}, conn=conn, session=a)
+    r = client.get(f"/api/artifacts/{saved.artifact_id}/download", params={"inline": 1})
+    assert r.headers["content-disposition"].startswith("inline")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["content-security-policy"] == "sandbox"
+
+
+def test_which_types_open_in_place():
+    from backend.routers.artifacts import inline_safe  # noqa: PLC0415
+
+    for ok in ("image/png", "image/JPEG", "video/mp4", "audio/mpeg", "application/pdf",
+               "text/plain; charset=utf-8", "text/csv", "application/json"):  # fmt: skip
+        assert inline_safe(ok), ok
+    for bad in ("text/html", "image/svg+xml", "application/xhtml+xml", "text/xml",
+                "application/xml", "text/javascript", "application/octet-stream", "", None,
+                "text/plainx", "image/png;x=1, text/html"):  # fmt: skip
+        assert not inline_safe(bad), bad

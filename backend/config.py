@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     # The port the server itself listens on (scripts/start.sh); links name it
     # when they follow where it runs (backend/reach.py).
     port: int = 8000
+    # Reverse proxies in front of the server (comma-separated IPs or CIDRs, e.g. the
+    # compose network the TLS proxy sits on). Only these, and loopback, are trusted
+    # to say who is asking in ``X-Forwarded-For``; anyone else's header is ignored.
+    trusted_proxies: str = ""
     public_url: str = "http://localhost:5173"
     # The same web app by this machine's numeric network address, when
     # PUBLIC_URL is a network name (<name>.local). Join links use it: many
@@ -178,6 +182,10 @@ class Settings(BaseSettings):
     @property
     def local_owner_allowed(self) -> bool:
         return self.is_own_computer and self.local_owner is not False
+
+    @property
+    def trusted_proxy_list(self) -> list[str]:
+        return [p.strip() for p in self.trusted_proxies.split(",") if p.strip()]
 
     @property
     def workspace_root_list(self) -> list[str]:

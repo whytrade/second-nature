@@ -6,6 +6,7 @@ File bodies are read from the tenant's store by key on every download.
 
 from __future__ import annotations
 
+import re
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,6 +19,32 @@ from ..packs.artifacts import PathRejected, serialize
 from ..session import Session
 
 router = APIRouter(prefix="/artifacts", tags=["artifacts"])
+
+# Types a browser shows in place without running anything of the file's own on
+# this origin. Anything else (HTML, SVG, XML, scripts, unknown) is only ever a
+# download: an uploaded page opened here would run as the signed-in person.
+_INLINE_SAFE = re.compile(
+    r"(image/(png|jpeg|gif|webp|avif|bmp)|video/[\w.+-]+|audio/[\w.+-]+|application/pdf|application/json|text/(plain|csv|markdown))",
+    re.I,
+)
+# Every file body: never sniffed into another type, and when it is opened it gets
+# no scripts, no forms and an origin of its own. (A PDF keeps only ``nosniff``:
+# browsers refuse to show a PDF in a sandbox, and its viewer is not this origin.)
+_NOSNIFF = {"X-Content-Type-Options": "nosniff"}
+_SANDBOXED = {**_NOSNIFF, "Content-Security-Policy": "sandbox"}
+
+
+def _bare_type(mime: str | None) -> str:
+    return (mime or "").split(";", 1)[0].strip().lower()
+
+
+def inline_safe(mime: str | None) -> bool:
+    # a comma makes the header a list, and a browser takes the last type in it
+    return "," not in (mime or "") and bool(_INLINE_SAFE.fullmatch(_bare_type(mime)))
+
+
+def _body_headers(mime: str | None) -> dict[str, str]:
+    return dict(_NOSNIFF) if _bare_type(mime) == "application/pdf" else dict(_SANDBOXED)
 
 
 def _load(session: Session, artifact_id: str) -> dict:
@@ -55,7 +82,8 @@ def poster(artifact_id: str, session: Session = Depends(current_session)) -> Fil
     rel = (row.get("meta") or {}).get("poster")
     if row["kind"] != "file" or not isinstance(rel, str) or not rel:
         raise HTTPException(status_code=404, detail="artifact has no poster")
-    return _send(session, rel, "poster not found", media_type="image/jpeg")
+    return _send(session, rel, "poster not found", media_type="image/jpeg",
+                 headers=_body_headers("image/jpeg"))  # fmt: skip
 
 
 @router.get("/{artifact_id}/download")
@@ -63,15 +91,18 @@ def download(
     artifact_id: str, inline: bool = False, session: Session = Depends(current_session)
 ) -> FileResponse:
     """The file itself. ``inline`` lets the browser show it in place (a preview)
-    instead of saving it."""
+    instead of saving it, for types that run nothing (``_INLINE_SAFE``); any
+    other file is saved, never opened on this origin."""
     row = _load(session, artifact_id)
     if row["kind"] != "file" or not row.get("path"):
         raise HTTPException(status_code=404, detail="artifact has no file")
+    mime = row.get("mime") or "application/octet-stream"
     return _send(
         session,
         row["path"],
         "artifact file not found",
-        media_type=row.get("mime") or "application/octet-stream",
+        media_type=mime,
         filename=row.get("title") or row["path"].rsplit("/", 1)[-1],
-        content_disposition_type="inline" if inline else "attachment",
+        content_disposition_type="inline" if inline and inline_safe(mime) else "attachment",
+        headers=_body_headers(mime),
     )

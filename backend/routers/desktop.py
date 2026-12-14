@@ -134,7 +134,8 @@ def use_tie(body: TieIn, request: Request) -> JSONResponse:
         if token is None:
             desktop_app.tie_tries.failed(who)
     else:
-        token = desktop_app.redeem(token=None, address=who, kind=body.kind)
+        # the same computer, by its address: only when that address can be known
+        token = desktop_app.redeem(token=None, address=auth.nearby_address(request), kind=body.kind)
     if token is None:
         raise HTTPException(status_code=400, detail=_GONE)
     response = JSONResponse(me_payload(auth.resolve_token(token)), headers=_NO_STORE)
@@ -164,7 +165,7 @@ def download(kind: Kind, request: Request, session: Session = Depends(_person)) 
         raise HTTPException(status_code=404, detail="No app for that computer yet")
     try:
         blob = desktop_app.make_tie(
-            session, kind, address=auth.request_address(request), origin=_origin(request)
+            session, kind, address=auth.nearby_address(request), origin=_origin(request)
         )
     except desktop_app.NotReady:
         blob = ""  # before the migration: the app asks like any device

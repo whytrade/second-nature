@@ -59,6 +59,10 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       SMTP_URL: ${SMTP_URL:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Who is asking comes from the TLS proxy below (X-Forwarded-For); it reaches the app
+      # over a Docker network (Docker's default ranges). Without this every visitor would
+      # look like the proxy. Set TRUSTED_PROXIES in .env if Docker here uses other ranges.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}
     # This computer only (checks from the box itself); the world comes through tls.
     ports:
       - "127.0.0.1:8000:8000"

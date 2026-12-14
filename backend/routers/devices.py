@@ -73,7 +73,7 @@ def ask(body: AskIn, request: Request) -> JSONResponse:
     kind = body.kind or device_asks.kind_from_agent(request.headers.get("user-agent", ""))
     try:
         secret, out = device_asks.ask(
-            address=auth.request_address(request), kind=kind, secret=request.cookies.get(ASK_COOKIE)
+            address=auth.nearby_address(request), kind=kind, secret=request.cookies.get(ASK_COOKIE)
         )
     except device_asks.NotLocal:
         raise HTTPException(
@@ -116,7 +116,7 @@ def ask_in(request: Request) -> JSONResponse:
 def _answerer(request: Request, session: Session) -> Session:
     if not device_asks.is_person(session):
         raise HTTPException(status_code=403, detail="only a signed-in person answers a device")
-    if not device_asks.nearby(auth.request_address(request)):
+    if not device_asks.nearby(auth.nearby_address(request)):
         raise HTTPException(status_code=403, detail="Answer from the local network")
     return session
 
@@ -132,7 +132,7 @@ def address(request: Request, session: Session = Depends(auth.current_session)) 
 @router.get("/asks")
 def asks(request: Request, session: Session = Depends(auth.current_session)) -> JSONResponse:
     out: dict = {"asks": [], "answered": []}
-    if device_asks.is_person(session) and device_asks.nearby(auth.request_address(request)):
+    if device_asks.is_person(session) and device_asks.nearby(auth.nearby_address(request)):
         try:
             out = {"asks": device_asks.waiting(), "answered": device_asks.answered(session)}
         except _NOT_READY:

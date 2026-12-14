@@ -248,15 +248,50 @@ def is_this_machine(request: Request) -> bool:
     return True
 
 
+def _is_trusted_proxy(host: str) -> bool:
+    """A reverse proxy named in ``TRUSTED_PROXIES`` (an IP or a network)."""
+    try:
+        ip = ipaddress.ip_address(host.strip().strip('"').strip("[]"))
+    except ValueError:
+        return False
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    for entry in settings.trusted_proxy_list:
+        try:
+            if ip in ipaddress.ip_network(entry, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _forwarded(request: Request) -> bool:
+    return any(request.headers.get(h) is not None for h in _FORWARD_HEADERS)
+
+
 def request_address(request: Request) -> str:
-    """Who is asking, for counting failed tries: the peer, or — when the peer
-    is a proxy on this machine — the address that proxy added last (earlier
-    hops are the caller's own words)."""
+    """Who is asking: the peer, or — when the peer is a proxy on this machine or
+    one named in ``TRUSTED_PROXIES`` — the address that proxy added last
+    (earlier hops are the caller's own words)."""
     host = request.client.host if request.client else ""
     raw = request.headers.get("x-forwarded-for")
-    if raw and (host == "testclient" or _is_loopback(host)):
-        return raw.split(",")[-1].strip() or host
-    return host
+    if not raw or not (host == "testclient" or _is_loopback(host) or _is_trusted_proxy(host)):
+        return host
+    return raw.split(",")[-1].strip() or host
+
+
+def nearby_address(request: Request) -> str:
+    """``request_address`` for local-network decisions (device asks, the
+    desktop app's same-computer tie), or '' when that cannot be known: the
+    request came through a proxy that is not trusted to say who is behind it.
+    Behind such a proxy every visitor would share the proxy's own (local)
+    address, so nobody counts as nearby until the proxy is in TRUSTED_PROXIES."""
+    host = request.client.host if request.client else ""
+    trusted = host == "testclient" or _is_loopback(host) or _is_trusted_proxy(host)
+    if _forwarded(request) and not trusted:
+        return ""
+    if _is_trusted_proxy(host) and not request.headers.get("x-forwarded-for"):
+        return ""  # the proxy itself, not whoever it is passing on
+    return request_address(request)
 
 
 def current_session(request: Request) -> Session:
